@@ -401,7 +401,7 @@ function renderHourly(weather,marine,solunarByDay={}){
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
   if(entries.length)selectHour(0);
   const cards=entries.map(e=>'<div class="hour-card"><strong>'+e.timeLabel+'</strong><span>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+'</span><span>🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</span><span>🌊 Periyot: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+'</span><span>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+'</span></div>').join('');
-  $('hourlyGrid').innerHTML='<div class="day-group"><div class="day-heading active"><strong>'+title+'</strong><span class="day-open">Seçili gün</span></div><div class="hourly-grid">'+cards+'</div></div>';
+  $('hourlyGrid').innerHTML='<div class="day-group"><div class="hourly-grid">'+cards+'</div></div>';
   $('hourlyNote').textContent=title+' için saatlik tahminler. Saatler seçilen avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
   document.querySelectorAll('.day-heading[data-day]').forEach(button=>button.classList.toggle('active',button.dataset.day===dayKey));
  }
