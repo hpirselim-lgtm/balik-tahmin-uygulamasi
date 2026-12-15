@@ -82,7 +82,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="score" id="score">—</div>
 <div class="score-label" id="scoreLabel">Bilimsel model kuruluyor</div>
 <div class="meter"><span id="meterFill"></span></div>
-<p id="summary">Canlı çevresel veriler alınır. Tür bazlı bilimsel eşikler doğrulanana kadar puan nötr tutulur.</p>
+<p id="summary">Tek puan; av koşulları ile hedef balığın beslenme aktivitesi sentezlenerek hesaplanır. İki bileşen de doğrulanmadan sayı gösterilmez.</p>
 <div class="advice"><strong>🎣 Av önerisi</strong><ul id="tips"><li>Koşulları girip hesaplama yap.</li></ul></div>
 <div class="notice"><strong>Modelin sınırları:</strong> Bu deneysel endeks balığın beslenme aktivitesi eğilimini tahmin etmeye çalışır; yakalama olasılığı veya garanti değildir. Türlere ait rüzgâr ve dalga eşikleri henüz Trabzon kıyılarındaki bağımsız av kayıtlarıyla doğrulanmadı. Bilimsel kanıt düzeyi ile veri kapsamı ayrı gösterilir. Veri kapsamı, tahminin doğruluğu değildir. Kıyı model çözünürlüğü ve tür bazlı saha katsayıları doğrulanmadan rüzgâr/dalga eşikleri uydurulmaz. Geçmiş av oturumları ve sıfır av kayıtları olmadan modelin başarı oranı hesaplanamaz.</div>
 </aside>
@@ -169,7 +169,7 @@ function readHistory(){try{return JSON.parse(localStorage.getItem(historyKey)||'
 function renderHistory(){
  const items=readHistory();const host=$('history');
  if(!items.length){host.innerHTML='<p class="empty">Henüz kayıt yok. İlk tahminini hesapladığında burada görünecek.</p>';return}
- host.innerHTML=items.slice(0,6).map(x=>'<div class="history-item"><div><strong>'+escapeHtml(x.fish)+' · '+escapeHtml(x.location)+'</strong><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.conditions)+'</small></div><strong>%'+x.score+'</strong></div>').join('');
+ host.innerHTML=items.slice(0,6).map(x=>'<div class="history-item"><div><strong>'+escapeHtml(x.fish)+' · '+escapeHtml(x.location)+'</strong><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.conditions)+'</small></div><strong>'+(x.score===null||x.score===undefined?'Puan yok':'%'+x.score)+'</strong></div>').join('');
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 // Species modules are deliberately evidence-gated. No invented wind/wave thresholds.
@@ -246,6 +246,14 @@ function scientificEvidenceAudit(fish,region){
   scoreReady:false
  };
 }
+// İki alt puan da 0–100 aralığında ve bilimsel/saha doğrulamasından geçmişse
+// tek Rastgele PRO puanı eşit ağırlıklı ortalama olarak hesaplanır.
+// Eksik veya doğrulanmamış alt puan asla 50 ile doldurulmaz.
+function combineFishingScores(environmentScore,feedingScore){
+ const valid=v=>Number.isFinite(v)&&v>=0&&v<=100;
+ if(!valid(environmentScore)||!valid(feedingScore))return {score:null,ready:false,method:'İki bileşen de doğrulanmadan birleşik puan üretilmez.'};
+ return {score:Math.round((environmentScore+feedingScore)/2),ready:true,method:'(Av koşulları + beslenme aktivitesi) / 2'};
+}
 function fishingSuitability(fish,c){
  const model=speciesModels[fish]||speciesModels.levrek;
  const values=[c.wind,c.wave,c.pressure,c.gust,c.cloud,c.rain,c.seaTemp,c.currentVelocity,c.wavePeriod];
@@ -255,10 +263,13 @@ function fishingSuitability(fish,c){
  const seasonal=seasonalFeedingEvidence(fish,c.month??new Date().getMonth(),region);
  const quantitative=quantitativeFeedingEvidence(fish,region);
  const audit=scientificEvidenceAudit(fish,region);
- // No numeric score is emitted until comparable field coefficients and independent validation exist.
- let score=null,scoreRationale='Bu tür ve bölge için doğrulanmış, karşılaştırılabilir beslenme katsayısı bulunmadığından bilimsel puan hesaplanamaz.',scoreType='Puan üretilemiyor · kanıt yetersiz';
- // Sayısal mevsim katsayısı uygulanmıyor: Karadeniz veri setleri alt bölge ve örneklem dönemine göre çelişiyor.
- return {score,scoreType,scoreRationale,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Bu puan mevsimsel mide doluluğu göstergesidir; saatlik beslenme veya yakalama olasılığı değildir. Saatlere göre katsayı uygulanmıyor.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources};
+ // Trabzon kıyısı için karşılaştırılabilir ve doğrulanmış iki katsayı seti henüz yok.
+ const environmentScore=null;
+ const feedingScore=null;
+ const combined=combineFishingScores(environmentScore,feedingScore);
+ const scoreRationale=combined.ready?'İki doğrulanmış alt puanın eşit ağırlıklı ortalaması.':'Av koşulları ve türün beslenme aktivitesi için doğrulanmış alt puanlar tamamlanmadı. Tek puan, iki bileşen de hazır olduğunda hesaplanacak.';
+ const scoreType=combined.ready?'Birleşik av puanı · 0–100':'Birleşik puan beklemede · bilimsel kalibrasyon gerekli';
+ return {score:combined.score,environmentScore,feedingScore,scoreMethod:combined.method,scoreType,scoreRationale,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Birleşik puan, av koşulları ile türün beslenme aktivitesini birlikte değerlendirir. Saatlik beslenme katsayısı doğrulanmadan saat etkisi uydurulmaz.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources};
 }
 function renderHourly(weather,marine){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
@@ -381,7 +392,7 @@ async function calculate(){
 
  const label=scored.scoreType;
  $('score').textContent=score===null?'—':score+'/100';$('scoreLabel').textContent=label+' · Girdi kapsamı: %'+scored.dataCoverage;$('meterFill').style.width=score===null?'0%':score+'%';
- $('summary').textContent=score===null?fishNames[fish]+' için bu bölgede bilimsel olarak doğrulanmış puan katsayısı bulunmuyor. Bu nedenle sahte bir 50/100 değeri gösterilmiyor. Girdi kapsamı %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'.':fishNames[fish]+' için bilimsel koşul endeksi '+score+'/100. Bu değer yakalama olasılığı değildir.';
+ $('summary').textContent=score===null?fishNames[fish]+' için bu bölgede bilimsel olarak doğrulanmış puan katsayısı bulunmuyor. Bu nedenle sahte bir 50/100 değeri gösterilmiyor. Birleşik formül: (av koşulları + beslenme aktivitesi) / 2. İki alt puan da doğrulanınca tek puan üretilecek. Girdi kapsamı %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'.':fishNames[fish]+' için bilimsel koşul endeksi '+score+'/100. Bu değer yakalama olasılığı değildir.';
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
  $('tips').innerHTML=tips.map(t=>'<li>'+escapeHtml(t)+'</li>').join('');
  const item={fish:fishNames[fish],location:$('location').value.trim()||'Belirtilmedi',date:new Date().toLocaleString('tr-TR'),score,conditions:'Rüzgâr '+(wind===null?'veri yok':wind+' km/sa')+' · Dalga '+(wave===null?'veri yok':wave+' m')};
