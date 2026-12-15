@@ -108,6 +108,29 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <p class="hourly-note">Grafikteki değerler deneysel beslenme aktivitesi endeksidir; balığın gerçekten beslendiğini kanıtlamaz ve saha gözlemleriyle henüz kalibre edilmemiştir.</p>
 </section>
 <section class="card bottom" id="hourlySection"><div class="history-head"><h3>🗓️ 7 Günlük Avlak Tahmini</h3><span class="pill">7 GÜN</span></div><div class="weekly-days" id="weeklyDays"></div><div class="hourly-grid" id="hourlyGrid"><p class="empty">Önce canlı hava ve deniz verilerini getir. Saatlik tahminler burada ayrı ayrı görünecek.</p></div><p class="hourly-note" id="hourlyNote">Saatler avlak konumunun yerel saatine göredir.</p></section>
+
+<section class="card bottom" id="fieldLog">
+ <div class="history-head"><h3>🧾 Bilimsel model için av seansı kaydı</h3><span class="pill">SAHA VERİSİ</span></div>
+ <p class="notice">Başarılı ve sıfır avlı seansları birlikte kaydet. Bu kayıtlar kişisel cihazında saklanır; hiçbir veri otomatik olarak sunucuya gönderilmez.</p>
+ <div class="grid">
+  <div class="field"><label for="logFish">Hedef tür</label><select id="logFish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Minekop / Kötek</option></select></div>
+  <div class="field"><label for="logDate">Av tarihi ve başlangıç saati</label><input id="logDate" type="datetime-local"></div>
+  <div class="field"><label for="logLocation">Avlak / ilçe</label><input id="logLocation" type="text" placeholder="Örn. Trabzon, Yalıncak"></div>
+  <div class="field"><label for="logDuration">Av süresi (saat)</label><input id="logDuration" type="number" min="0.25" max="24" step="0.25" value="2"></div>
+  <div class="field"><label for="logMethod">Av yöntemi</label><select id="logMethod"><option>Kıyı yemli</option><option>At-çek</option><option>Dip oltası</option><option>Şamandıralı</option><option>Diğer</option></select></div>
+  <div class="field"><label for="logBait">Yem / sahte</label><input id="logBait" type="text" placeholder="Sülünez, boru kurdu..."></div>
+  <div class="field"><label for="logCount">Yakalanan hedef balık sayısı</label><input id="logCount" type="number" min="0" max="999" step="1" value="0"></div>
+  <div class="field"><label for="logWaterTemp">Su sıcaklığı (°C, biliyorsan)</label><input id="logWaterTemp" type="number" min="0" max="40" step="0.1" placeholder="Ölçülmediyse boş bırak"></div>
+  <div class="field"><label for="logDepth">Tahmini av derinliği (m)</label><input id="logDepth" type="number" min="0" max="500" step="0.5" placeholder="Biliyorsan gir"></div>
+  <div class="field"><label for="logBottom">Dip yapısı</label><select id="logBottom"><option value="">Belirtilmedi</option><option>Kum</option><option>Çakıl</option><option>Kayalık</option><option>Çamur</option><option>Karışık</option></select></div>
+  <div class="field full"><label for="logNotes">Notlar (hava, akıntı, yem balığı, kaçan balık vb.)</label><textarea id="logNotes" rows="2" placeholder="Gözlemlerini yaz..."></textarea></div>
+ </div>
+ <button class="primary" id="saveFieldLog" type="button">Av seansını kaydet</button>
+ <button class="live-button" id="exportFieldLogs" type="button">Kayıtları dışa aktar (JSON)</button>
+ <p class="live-status" id="fieldLogStatus" role="status">Sıfır av da geçerli ve önemli bir kayıttır.</p>
+ <div class="history-list" id="fieldLogList"></div>
+</section>
+
 <section class="card bottom">
 <div class="history-head"><h3>📒 Son av kayıtların</h3><button class="secondary" id="clearHistory" type="button">Kayıtları temizle</button></div>
 <div class="history-list" id="history"><p class="empty">Henüz kayıt yok. İlk tahminini hesapladığında burada görünecek.</p></div>
@@ -121,6 +144,25 @@ const $=id=>document.getElementById(id);
 const form=$('forecastForm');
 window.addEventListener('error',e=>{const status=$('liveStatus');if(status)status.textContent='Uygulama hatası: '+(e.message||'Beklenmeyen JavaScript hatası')+'. Sayfayı yenileyip tekrar dene.';});
 const historyKey='rastgeleProHistoryV1';
+
+const fieldLogKey='rastgeleProFieldSessionsV1';
+function readFieldLogs(){try{return JSON.parse(localStorage.getItem(fieldLogKey)||'[]')}catch(e){return[]}}
+function renderFieldLogs(){
+ const records=readFieldLogs(),host=$('fieldLogList');
+ if(!records.length){host.innerHTML='<p class="empty">Henüz saha seansı kaydı yok.</p>';return}
+ host.innerHTML=records.slice(0,10).map(x=>'<div class="history-item"><div><strong>'+escapeHtml(fishNames[x.fish]||x.fish)+' · '+escapeHtml(x.location||'Avlak belirtilmedi')+'</strong><small>'+escapeHtml(x.dateLabel)+' · '+escapeHtml(x.duration)+' saat · '+escapeHtml(x.method)+' · '+escapeHtml(x.bait||'Yem belirtilmedi')+'</small></div><strong>'+x.catchCount+' balık</strong></div>').join('');
+ const total=records.length,zero=records.filter(x=>x.catchCount===0).length,caught=records.reduce((n,x)=>n+x.catchCount,0);
+ host.innerHTML='<p class="notice">Toplam '+total+' seans · Sıfır av: '+zero+' · Toplam hedef balık: '+caught+'</p>'+host.innerHTML;
+}
+function saveFieldLog(){
+ const fish=$('logFish').value,date=$('logDate').value,location=$('logLocation').value.trim(),duration=Number($('logDuration').value),catchCount=Number($('logCount').value);
+ if(!date||!Number.isFinite(duration)||duration<=0||!Number.isInteger(catchCount)||catchCount<0){$('fieldLogStatus').textContent='Tarih, geçerli av süresi ve sıfır veya daha büyük tam sayı av adedi gir.';return}
+ const record={id:Date.now(),fish,date,dateLabel:new Date(date).toLocaleString('tr-TR'),location,duration,method:$('logMethod').value,bait:$('logBait').value.trim(),catchCount,waterTemp:$('logWaterTemp').value===''?null:Number($('logWaterTemp').value),depth:$('logDepth').value===''?null:Number($('logDepth').value),bottom:$('logBottom').value,notes:$('logNotes').value.trim(),savedAt:new Date().toISOString()};
+ const records=readFieldLogs();records.unshift(record);
+ try{localStorage.setItem(fieldLogKey,JSON.stringify(records));$('fieldLogStatus').textContent=catchCount===0?'Sıfır avlı seans kaydedildi. Bu kayıt model doğrulaması için çok değerli.':'Av seansı kaydedildi. Başarılı av kaydı model doğrulamasına eklendi.';$('logNotes').value='';renderFieldLogs()}
+ catch(e){$('fieldLogStatus').textContent='Cihaz depolama alanına kaydedilemedi. Tarayıcı alanını kontrol et.'}
+}
+
 let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
 function readHistory(){try{return JSON.parse(localStorage.getItem(historyKey)||'[]')}catch(e){return[]}}
@@ -377,9 +419,21 @@ $('useGps').addEventListener('click',()=>{
  },err=>{$('liveStatus').textContent='Konum alınamadı. Tarayıcıdan konum izni ver veya haritadan elle seç.'},{enableHighAccuracy:true,timeout:12000});
 });
 form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
+
+$('saveFieldLog').addEventListener('click',saveFieldLog);
+$('exportFieldLogs').addEventListener('click',()=>{
+ const records=readFieldLogs();
+ if(!records.length){$('fieldLogStatus').textContent='Dışa aktarılacak seans kaydı yok.';return}
+ const blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='rastgele-pro-av-seanslari.json';a.click();URL.revokeObjectURL(url);
+ $('fieldLogStatus').textContent=records.length+' saha seansı JSON dosyası olarak dışa aktarıldı.';
+});
 $('fetchLive').addEventListener('click',fetchLive);
 $('clearHistory').addEventListener('click',()=>{if(confirm('Tüm av kayıtları silinsin mi?')){localStorage.removeItem(historyKey);renderHistory()}});
 renderHistory();
+renderFieldLogs();
+if($('logDate'))$('logDate').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
 })();
 </script>
 </body>
