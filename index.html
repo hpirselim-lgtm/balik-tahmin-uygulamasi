@@ -190,7 +190,7 @@ function renderHourly(weather,marine){
   const nearSolar=stamp=>{if(!stamp)return false;const sh=Number(stamp.slice(11,13)),sm=Number(stamp.slice(14,16));return Math.abs(hour*60-(sh*60+sm))<=90;};
   const scored=fishingSuitability(fish,{wind,wave,rain,cloud,gust:wh.wind_gusts_10m?.[i],hour,month:dt.getMonth()+1,current:$('current').value,water:$('water').value,pressureTrend,nearSunriseOrSunset:nearSolar(sunrise)||nearSolar(sunset),currentVelocity:marineMap[t]?.currentVelocity,localArsinRecord:/arsin/i.test($('location').value)});
   const score=scored.score;
-  return {t,dt,hour,wind,wave,pressure,rain,score,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
+  return {t,dt,hour,wind,wave,pressure,rain,cloud,gust:wh.wind_gusts_10m?.[i],waveDirection:marineMap[t]?.waveDirection,wavePeriod:marineMap[t]?.wavePeriod,seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,score,timeEvidence:scored.timeEvidence,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
  });
  const groups={};allEntries.forEach(e=>(groups[e.dayKey]??=[]).push(e));
  const dayKeys=Object.keys(groups);let activeDay=dayKeys[0];
@@ -206,11 +206,11 @@ function renderHourly(weather,marine){
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
    const level=e.score>=80?'Çok elverişli':e.score>=65?'Elverişli':e.score>=45?'Orta koşullar':e.score>=25?'Zayıf koşullar':'Elverişsiz koşullar';
-   $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p>';
+   $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p><p>🌊 Dalga periyodu: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+' · Yön: '+(e.waveDirection==null?'—':Math.round(e.waveDirection)+'°')+'</p><p>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+' · Akıntı: '+(e.currentVelocity==null?'—':Number(e.currentVelocity).toFixed(1)+' km/sa')+'</p><p>⏱️ Zaman kanıtı: '+escapeHtml(e.timeEvidence)+'</p>';
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
   if(entries.length)selectHour(0);
-  const cards=entries.map(e=>'<div class="hour-card"><strong>'+e.timeLabel+'</strong><span>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+'</span><span>🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</span><span>🎣 Aktivite: %'+e.score+'</span></div>').join('');
+  const cards=entries.map(e=>'<div class="hour-card"><strong>'+e.timeLabel+'</strong><span>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+'</span><span>🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</span><span>🌊 Periyot: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+'</span><span>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+'</span><span>🎣 Aktivite: %'+e.score+'</span></div>').join('');
   $('hourlyGrid').innerHTML='<div class="day-group"><div class="day-heading active"><strong>'+title+'</strong><span class="day-open">Seçili gün</span></div><div class="hourly-grid">'+cards+'</div></div>';
   $('hourlyNote').textContent=title+' için saatlik tahminler. Saatler seçilen avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
   document.querySelectorAll('.day-heading[data-day]').forEach(button=>button.classList.toggle('active',button.dataset.day===dayKey));
@@ -287,7 +287,7 @@ async function calculate(){
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
  if(trend==='falling')tips.push('Basınç düşüyor seçilmiş; bu tek başına balık aktivitesinin arttığını kanıtlamaz.');
  if(sky==='storm')tips.unshift('GÜVENLİK: Fırtınada, yıldırımda veya tehlikeli dalgada avlanma.');
- if(scored.confidence==='Düşük'||scored.confidence==='Çok düşük')tips.push('Veri güveni sınırlı: su sıcaklığı, gelgit/akıntı yönü, derinlik ve yerel av kayıtları henüz modele dahil değil.');
+ if(scored.confidence.startsWith('Düşük')||scored.confidence.startsWith('Sınırlı'))tips.push('Veri güveni: '+scored.confidence+'. Saatlik biyolojik kanıt: '+scored.timeEvidence+'. Bu puan yakalama olasılığı değildir.');
  if(!tips.length)tips.push('Koşul uyumu orta düzeyde. Avlakta su hareketini ve yem balığı varlığını gözlemle.');
 
  const label=score>=80?'Çok elverişli':score>=65?'Elverişli':score>=45?'Orta koşullar':score>=25?'Zayıf koşullar':'Elverişsiz koşullar';
@@ -325,8 +325,7 @@ $('useGps').addEventListener('click',()=>{
  if(!navigator.geolocation){$('liveStatus').textContent='Bu tarayıcı konum özelliğini desteklemiyor.';return}
  $('liveStatus').textContent='Konumun alınıyor…';
  navigator.geolocation.getCurrentPosition(pos=>{
-  const lat=pos.coords.latitude,lon=pos.coords.longitude;setMapPoint(lat,lon);
-  $('mapPicker').classList.add('open');initMap();map.setView([lat,lon],14);setTimeout(()=>map.invalidateSize(),120);
+  const lat=pos.coords.latitude,lon=pos.coords.longitude;$('mapPicker').classList.add('open');initMap();setMapPoint(lat,lon);map.setView([lat,lon],14);setTimeout(()=>map.invalidateSize(),120);
   $('liveStatus').textContent='Konum seçildi. Şimdi canlı hava ve deniz verisini getir.';
  },err=>{$('liveStatus').textContent='Konum alınamadı. Tarayıcıdan konum izni ver veya haritadan elle seç.'},{enableHighAccuracy:true,timeout:12000});
 });
