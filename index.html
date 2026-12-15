@@ -252,7 +252,7 @@ async function fetchLive(options={}){
  }catch(err){$('liveStatus').textContent='Canlı veri alınamadı: '+(err.message||'Bağlantını kontrol et.');return false;}
  finally{if(button){button.disabled=false;button.textContent='🌦️ Canlı hava ve deniz verisini getir'}}
 }
-async async function calculate(){
+async function calculate(){
  const submitButton=form.querySelector('button[type="submit"]');submitButton.disabled=true;submitButton.textContent='⏳ Canlı veriler alınıyor…';
  const liveOk=await fetchLive({quiet:true});
  submitButton.disabled=false;submitButton.textContent='🎯 AV TAHMİNİNİ HESAPLA';
