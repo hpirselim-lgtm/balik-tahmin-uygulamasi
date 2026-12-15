@@ -430,11 +430,11 @@ function initMap(){
  try{
   map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
   let fallbackUsed=false;
-  const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'&copy; OpenStreetMap &copy; CARTO'});
+  const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'&copy; OpenStreetMap contributors &copy; CARTO'});
   const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'&copy; OpenStreetMap contributors'});
-  osm.addTo(map);
-  osm.on('tileerror',()=>{if(!fallbackUsed){fallbackUsed=true;if(map.hasLayer(osm))map.removeLayer(osm);carto.addTo(map);$('mapCaption').textContent='Alternatif harita kaynağı deneniyor…';}});
-  carto.on('tileerror',()=>{$('mapCaption').textContent='Harita sunucularına erişilemiyor. Ağ bağlantısı veya içerik engelleyici harita görüntülerini engelliyor olabilir.';});
+  carto.addTo(map);
+  carto.on('tileerror',()=>{if(!fallbackUsed){fallbackUsed=true;if(map.hasLayer(carto))map.removeLayer(carto);osm.addTo(map);$('mapCaption').textContent='Koyu harita yüklenemedi; standart OpenStreetMap deneniyor…';}});
+  osm.on('tileerror',()=>{$('mapCaption').textContent='Harita sunucularına erişilemiyor. Ağ bağlantısını veya içerik engelleyici ayarlarını kontrol et.';});
   carto.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
   osm.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
   map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
