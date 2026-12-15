@@ -152,10 +152,11 @@ function renderHourly(weather,marine){
  $('hourlyGrid').innerHTML=rows||'<p class="empty">Saatlik tahmin bulunamadı.</p>';
  $('hourlyNote').textContent='Önümüzdeki '+entries.length+' saat listeleniyor. Saatler avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
 }
-async function fetchLive(){
+async function fetchLive(options={}){
+ const quiet=options.quiet===true;
  const place=$('location').value.trim();
  if(!place){$('liveStatus').textContent='Önce avlak veya şehir adı yaz.';return}
- const button=$('fetchLive');button.disabled=true;button.textContent='⏳ Veriler alınıyor…';$('liveStatus').textContent=place+' için konum ve deniz verisi aranıyor.';
+ const button=$('fetchLive');if(button){button.disabled=true;button.textContent='⏳ Veriler alınıyor…'}if(!quiet)$('liveStatus').textContent=place+' için konum ve deniz verisi aranıyor.';
  try{
   let lat,lon,locationLabel=place,loc=null;
   if(selectedCoords){lat=selectedCoords.lat;lon=selectedCoords.lon;locationLabel='Harita seçimi ('+lat.toFixed(4)+', '+lon.toFixed(4)+')';}
@@ -189,11 +190,16 @@ async function fetchLive(){
   else $('sky').value='clear';
   const stamp=current.time?new Date(current.time).toLocaleString('tr-TR'):'en yakın tahmin saati';
   const missing=wave===null?' Deniz dalgası verisi bu nokta için bulunamadı; dalga değerini elle gir.':' Dalga yüksekliği de güncellendi.';
-  $('liveStatus').textContent='✓ '+locationLabel+' · Güncelleme: '+stamp+'. Rüzgâr '+(wind===null?'—':Math.round(wind)+' km/sa')+', basınç '+(pressure===null?'—':Math.round(pressure)+' hPa')+'.'+missing+' Şimdi tahmini hesapla.';
- }catch(err){$('liveStatus').textContent='Veri alınamadı: '+(err.message||'Bağlantını kontrol et.')}
- finally{button.disabled=false;button.textContent='🌦️ Canlı hava ve deniz verisini getir'}
+  $('liveStatus').textContent='✓ '+locationLabel+' · Güncelleme: '+stamp+'. Rüzgâr '+(wind===null?'—':Math.round(wind)+' km/sa')+', basınç '+(pressure===null?'—':Math.round(pressure)+' hPa')+'.'+missing+' Canlı veriler av hesabında kullanılacak.';
+  return true;
+ }catch(err){$('liveStatus').textContent='Canlı veri alınamadı: '+(err.message||'Bağlantını kontrol et.');return false;}
+ finally{if(button){button.disabled=false;button.textContent='🌦️ Canlı hava ve deniz verisini getir'}}
 }
-function calculate(){
+async function calculate(){
+ const submitButton=form.querySelector('button[type="submit"]');submitButton.disabled=true;submitButton.textContent='⏳ Canlı veriler alınıyor…';
+ const liveOk=await fetchLive({quiet:true});
+ submitButton.disabled=false;submitButton.textContent='🎯 AV TAHMİNİNİ HESAPLA';
+ if(!liveOk){alert('Canlı hava ve deniz verileri alınamadı. İnternet bağlantını ve avlak konumunu kontrol edip tekrar dene. Eski verilerle hesaplama yapılmadı.');return}
  const fish=$('fish').value,time=$('time').value,wind=Number($('wind').value),wave=Number($('wave').value),pressure=Number($('pressure').value),trend=$('trend').value,sky=$('sky').value,water=$('water').value,current=$('current').value,bait=$('bait').value;
  if(!Number.isFinite(wind)||!Number.isFinite(wave)||!Number.isFinite(pressure)||wind<0||wave<0||pressure<900||pressure>1100){alert('Lütfen rüzgâr, dalga ve basınç değerlerini kontrol et.');return}
  let score=50;const tips=[];
