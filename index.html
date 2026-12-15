@@ -121,7 +121,7 @@ const $=id=>document.getElementById(id);
 const form=$('forecastForm');
 window.addEventListener('error',e=>{const status=$('liveStatus');if(status)status.textContent='Uygulama hatası: '+(e.message||'Beklenmeyen JavaScript hatası')+'. Sayfayı yenileyip tekrar dene.';});
 const historyKey='rastgeleProHistoryV1';
-let selectedCoords=null,map=null,mapMarker=null;
+let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
 function readHistory(){try{return JSON.parse(localStorage.getItem(historyKey)||'[]')}catch(e){return[]}}
 function renderHistory(){
@@ -140,7 +140,19 @@ const speciesModels={
  palamut:{scientific:'Sarda sarda',evidence:'Sınırlı · Ege/Türkiye tarihsel beslenme bulguları',algorithm:'palamut_v1',basis:'Kuzeydoğu Ege’de iki yıllık mide içeriği çalışması palamut diyetinde balıkların baskın olduğunu ve aylara göre değiştiğini gösteriyor. Türkiye denizlerine ait tarihsel kaynaklar sabah erken ve akşam saatlerinde daha yoğun beslenme bildiriyor; güncel Karadeniz kıyı katsayısı olarak doğrulanmış değil.',diet:'Balık ağırlıklı; hamsi ve diğer sürü balıkları önemli avlar, kabuklular ikincil.',season:'Türkiye sularına ilişkin tarihsel kaynakta beslenme sezonu yaklaşık Nisan ikinci yarısı–Ekim sonu olarak aktarılıyor; güncel yerel doğrulama gerekli.',timeEvidence:'Sabah erken ve akşam örüntüsü tarihsel Türkiye gözlemidir; Karadeniz için puan katsayısı olarak henüz kullanılmıyor.',environment:'Av sürülerinin konumu ve göç hareketi önemli; rüzgâr/dalga için doğrulanmış beslenme eşiği yok.',sources:['https://onlinelibrary.wiley.com/doi/10.1111/jai.12164','https://repository.library.noaa.gov/view/noaa/5384/noaa_5384_DS1.pdf']},
  'kötek':{scientific:'Umbrina cirrosa',commonNames:'Minekop · Kötek · Götek · Karakulak · Han balığı',evidence:'Sınırlı · tür kimliği doğrulandı; saatlik beslenme katsayıları henüz doğrulanmadı',algorithm:'minekop_kotek_v1',basis:'Kötek, Karadeniz’de minekop (Umbrina cirrosa) için kullanılan yerel addır; eşkina (Sciaena umbra) ayrı bir türdür. Tür kimliği Tarım ve Orman Bakanlığı, İstanbul Büyükşehir Belediyesi ve Su Ürünleri Kooperatifleri kaynaklarında aynı bilimsel adla eşleştirilmiştir.',diet:'Dipte yaşayan; kumlu ve kayalık zeminlerle ilişkili. Türün diyetine ilişkin bölgesel ve boy grubu bazlı saha verileri ayrıca derlenecek.',season:'İBB kaynağında Karadeniz üreme dönemi Haziran-Temmuz olarak verilir. Üreme dönemi doğrudan beslenme zirvesi kabul edilmeyecek.',timeEvidence:'Karadeniz kıyısı için doğrulanmış saatlik beslenme katsayısı henüz yok.',environment:'Kumlu/kayalık dip habitatı biliniyor; dalga, akıntı, basınç ve sıcaklık için beslenme eşiği doğrulanmadan puan katsayısı eklenmeyecek.',sources:['https://tarim.ibb.istanbul/tarim-ve-su-urunleri-mudurlugu/deniz-baliklari.html','https://www.surkoopekutuphane.org/baliklari-taniyalim/?v=1.0.8','https://www.tarimorman.gov.tr/BSGM/Lists/Haber/Attachments/79/Yet_Deniz_YASLANO%C4%9FLU.pdf']}
 };
-function seasonalFeedingEvidence(fish,month){
+function classifySeaRegion(lat,lon){
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return 'Bölge belirsiz';
+ // Approximate Turkish coastal sea boxes; used only to gate literature transfer, not to infer habitat.
+ if(lat>=40.25&&lat<=41.35&&lon>=26.0&&lon<=30.2)return 'Marmara';
+ if(lat>=40.65&&lat<=42.2&&lon>=26.0&&lon<=42.0)return 'Karadeniz';
+ if(lat>=35.5&&lat<40.65&&lon>=23.0&&lon<29.8)return 'Ege';
+ if(lat>=35.0&&lat<37.5&&lon>=26.0&&lon<=36.5)return 'Akdeniz';
+ return 'Bölge belirsiz';
+}
+function seasonalFeedingEvidence(fish,month,region){
+ if(['istavrit','mezgit','kötek','eskina'].includes(fish)&&region!=='Karadeniz')return {label:'Bu bölge için Karadeniz çalışmaları doğrudan uygulanmadı',confidence:'Bölgesel kanıt yetersiz',scope:'Mevcut mevsimsel bulgular Karadeniz örneklemlerinden geliyor. Bölge eşleşmediği için katsayı veya aktivite artışı aktarılmıyor.',source:null};
+ if(fish==='palamut'&&region!=='Ege')return {label:'Ege çalışması bu bölgeye doğrudan aktarılmadı',confidence:'Bölgesel kanıt yetersiz',scope:'Kuzeydoğu Ege mide içeriği bulguları başka denizlere genellenmiyor.',source:null};
+ if(fish==='cipura'&&region!=='Marmara'&&region!=='Ege')return {label:'Çanakkale genç birey çalışması bu bölgeye doğrudan aktarılmadı',confidence:'Bölgesel kanıt yetersiz',scope:'Çanakkale Boğazı örneklemi bölge ve yaş grubu bakımından sınırlıdır.',source:null};
  // Month is JavaScript's 0-based month. Evidence labels are descriptive, never fabricated score multipliers.
  if(fish==='istavrit'){
   if(month>=4&&month<=8) return {label:'Mayıs-Eylül: mide doluluğu/beslenme yoğunluğu artışı bildirilmiş',confidence:'Orta',scope:'Romanya Karadeniz kıyısındaki 2021-2022 örneklemi FI artışını Mayıs-Eylül arasında bildiriyor. Bulgaristan güneybatı Karadeniz çalışmasında yazın boş mide oranı en düşük. Bu bulgu kıyı ve yıl farklarına açıktır; puana sayısal katsayı uygulanmıyor.',source:'https://www.researchgate.net/publication/385095910_ASPECTS_REGARDING_THE_DIET_COMPOSITION_OF_TRACHURUS_MEDITERRANEUS_STEINDACHNER_1868_FROM_THE_ROMANIAN_BLACK_SEA_COAST'};
@@ -164,10 +176,11 @@ function fishingSuitability(fish,c){
  const values=[c.wind,c.wave,c.pressure,c.gust,c.cloud,c.rain,c.seaTemp,c.currentVelocity,c.wavePeriod];
  const availableInputs=values.filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))).length;
  const dataCoverage=Math.round(availableInputs/values.length*100);
- const seasonal=seasonalFeedingEvidence(fish,c.month??new Date().getMonth());
+ const region=c.region||'Bölge belirsiz';
+ const seasonal=seasonalFeedingEvidence(fish,c.month??new Date().getMonth(),region);
  // Hourly score stays neutral until local, species-specific hourly field coefficients exist.
  const score=50;
- return {score,dataCoverage,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Saatlik doğal beslenme katsayısı doğrulanmadı; saatlere göre puan değiştirilmiyor.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,scientificName:model.scientific,sources:model.sources};
+ return {score,dataCoverage,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Saatlik doğal beslenme katsayısı doğrulanmadı; saatlere göre puan değiştirilmiyor.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,region,scientificName:model.scientific,sources:model.sources};
 }
 function renderHourly(weather,marine){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
@@ -182,9 +195,10 @@ function renderHourly(weather,marine){
   const sunrise=dailyIndex>=0?weather.daily.sunrise?.[dailyIndex]:null;
   const sunset=dailyIndex>=0?weather.daily.sunset?.[dailyIndex]:null;
   const nearSolar=stamp=>{if(!stamp)return false;const sh=Number(stamp.slice(11,13)),sm=Number(stamp.slice(14,16));return Math.abs(hour*60-(sh*60+sm))<=90;};
-  const scored=fishingSuitability(fish,{wind,wave,pressure,rain,cloud,gust:wh.wind_gusts_10m?.[i],seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,wavePeriod:marineMap[t]?.wavePeriod,month:dt.getMonth()});
+  const region=liveCoordinates?classifySeaRegion(liveCoordinates.lat,liveCoordinates.lon):'Bölge belirsiz';
+  const scored=fishingSuitability(fish,{wind,wave,pressure,rain,cloud,gust:wh.wind_gusts_10m?.[i],seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,wavePeriod:marineMap[t]?.wavePeriod,month:dt.getMonth(),region});
   const score=scored.score;
-  return {t,dt,hour,wind,wave,pressure,pressureTrend,rain,cloud,gust:wh.wind_gusts_10m?.[i],waveDirection:marineMap[t]?.waveDirection,wavePeriod:marineMap[t]?.wavePeriod,seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,score,dataCoverage:scored.dataCoverage,evidenceLevel:scored.evidenceLevel,evidenceNote:scored.evidenceNote,timeEvidence:scored.timeEvidence,seasonalLabel:scored.seasonalLabel,seasonalConfidence:scored.seasonalConfidence,seasonalScope:scored.seasonalScope,seasonalSource:scored.seasonalSource,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
+  return {t,dt,hour,wind,wave,pressure,pressureTrend,rain,cloud,gust:wh.wind_gusts_10m?.[i],waveDirection:marineMap[t]?.waveDirection,wavePeriod:marineMap[t]?.wavePeriod,seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,score,dataCoverage:scored.dataCoverage,evidenceLevel:scored.evidenceLevel,evidenceNote:scored.evidenceNote,timeEvidence:scored.timeEvidence,seasonalLabel:scored.seasonalLabel,seasonalConfidence:scored.seasonalConfidence,seasonalScope:scored.seasonalScope,seasonalSource:scored.seasonalSource,region:scored.region,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
  });
  const groups={};allEntries.forEach(e=>(groups[e.dayKey]??=[]).push(e));
  const dayKeys=Object.keys(groups);let activeDay=dayKeys[0];
@@ -258,6 +272,7 @@ async function fetchLive(options={}){
   else if(code>=51&&code<=82)$('sky').value='rain';
   else if((current.cloud_cover??50)>=45)$('sky').value='cloudy';
   else $('sky').value='clear';
+  liveCoordinates={lat,lon};
   const stamp=current.time?new Date(current.time).toLocaleString('tr-TR'):'en yakın tahmin saati';
   const missing=wave===null?' Deniz dalgası verisi bu nokta için bulunamadı; dalga değerini elle gir.':' Dalga yüksekliği de güncellendi.';
   $('liveStatus').textContent='✓ '+locationLabel+' · Güncelleme: '+stamp+'. Rüzgâr '+(wind===null?'—':Math.round(wind)+' km/sa')+', basınç '+(pressure===null?'—':Math.round(pressure)+' hPa')+'.'+missing+' Canlı veriler av hesabında kullanılacak.';
@@ -275,7 +290,8 @@ async function calculate(){
  const tips=[];
  const timeBand=time;
  const calcHour=({dawn:6,day:13,dusk:19,night:22})[timeBand];
- const scored=fishingSuitability(fish,{wind,wave,pressure});
+ const region=liveCoordinates?classifySeaRegion(liveCoordinates.lat,liveCoordinates.lon):'Bölge belirsiz';
+ const scored=fishingSuitability(fish,{wind,wave,pressure,region,month:new Date().getMonth()});
  let score=scored.score;
  if(wind!==null&&wind>30)tips.push('Rüzgâr kuvvetli; kıyı ve mendirekte güvenliği önceliklendir.');
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
