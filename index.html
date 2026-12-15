@@ -157,7 +157,7 @@ function saveFieldLog(){
  catch(e){$('fieldLogStatus').textContent='Cihaz depolama alanına kaydedilemedi. Tarayıcı alanını kontrol et.'}
 }
 
-let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null,liveSnapshot=null;
+let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null,liveSnapshot=null,solunarForecast={};
 window.rastgeleInitMap=initMap;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
 function renderSpeciesScience(){
@@ -305,7 +305,9 @@ async function fetchSolunarForForecast(weather,lat,lon){
     if(!time||time==='null')return null;
     const kind=phen.includes('transit')?'transit':phen.includes('rise')?'rise':phen.includes('set')?'set':null;
     if(!kind)return null;
-    return {kind,phen:item.phen,time:new Date(date+'T'+time+':00'+(offsetHours>=0?'+':'-')+String(Math.floor(Math.abs(offsetHours))).padStart(2,'0')+':'+String(Math.round((Math.abs(offsetHours)%1)*60)).padStart(2,'0')).toISOString()};
+    const hm=String(time).split(':');const hh=String(hm[0]).padStart(2,'0'),mm=String(hm[1]||'00').padStart(2,'0');
+    const offset=(offsetHours>=0?'+':'-')+String(Math.floor(Math.abs(offsetHours))).padStart(2,'0')+':'+String(Math.round((Math.abs(offsetHours)%1)*60)).padStart(2,'0');
+    return {kind,phen:item.phen,time:new Date(date+'T'+hh+':'+mm+':00'+offset).toISOString()};
    }).filter(Boolean);
    const phase=data.curphase||null,illum=Number.isFinite(Number(data.fracillum))?Number(data.fracillum)*100:null;
    return [date,{events:moon,phase,illum,source:'USNO'}];
@@ -385,7 +387,7 @@ function renderHourly(weather,marine,solunarByDay={}){
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
    const level=e.scoreType||'Puan yok';
-   $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">'+(e.score===null?'Saatlik bilimsel puan yok':'%'+e.score)+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p><p>🌊 Dalga periyodu: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+' · Yön: '+(e.waveDirection==null?'—':Math.round(e.waveDirection)+'°')+'</p><p>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+' · Akıntı: '+(e.currentVelocity==null?'—':Number(e.currentVelocity).toFixed(1)+' km/sa')+'</p>';
+   $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">'+(e.score===null?'Saatlik bilimsel puan yok':'%'+e.score)+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p><p>🌊 Dalga periyodu: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+' · Yön: '+(e.waveDirection==null?'—':Math.round(e.waveDirection)+'°')+'</p><p>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+' · Akıntı: '+(e.currentVelocity==null?'—':Number(e.currentVelocity).toFixed(1)+' km/sa')+'</p><p>🌙 Solunar: '+(e.solunarDay?.events?.length?e.solunarDay.events.map(x=>x.phen+' '+new Date(x.time).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})).join(' · '):'Astronomik veri alınamadı')+' · Ay: '+(e.solunarDay?.phase||'—')+(e.solunarDay?.illum!=null?' %'+Math.round(e.solunarDay.illum):'')+'</p>';
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
   if(entries.length)selectHour(0);
@@ -433,7 +435,7 @@ async function fetchLive(options={}){
   if(!responses[0].ok)throw new Error('Hava durumu verisi alınamadı.');
   const weather=await responses[0].json();
   let marine=null;if(responses[1].ok){marine=await responses[1].json()}
-  const solunarByDay=await fetchSolunarForForecast(weather,lat,lon);
+  const solunarByDay=await fetchSolunarForForecast(weather,lat,lon);solunarForecast=solunarByDay;
   const solunarAvailable=Object.values(solunarByDay).filter(Boolean).length;
   const now=Date.now();
   function nearest(hourly){if(!hourly||!hourly.time||!hourly.time.length)return -1;let best=0,delta=Infinity;hourly.time.forEach((t,i)=>{const d=Math.abs(new Date(t).getTime()-now);if(d<delta){delta=d;best=i}});return best}
@@ -470,7 +472,7 @@ async function calculate(){
  if(![wind,wave,pressure].every(Number.isFinite)){ $('score').textContent='—';$('scoreLabel').textContent='Canlı veri eksik';$('meterFill').style.width='0%';$('summary').textContent='Rüzgâr, dalga veya basınç verisi seçilen koordinat için eksik. Eksik veriyle tahmin üretilmedi.';alert('Seçilen avlak için rüzgâr, dalga ve basınç verilerinin tamamı alınamadı. Eksik veriyle tahmin yapılmayacak.');return}
  const tips=[];
  const region=liveCoordinates?classifySeaRegion(liveCoordinates.lat,liveCoordinates.lon):'Bölge belirsiz';
- const scored=fishingSuitability(fish,{wind,wave,pressure,region,month:new Date().getMonth(),time:liveSnapshot?.time,sunrise:liveSnapshot?.sunrise,sunset:liveSnapshot?.sunset,rain:liveSnapshot?.rain,cloud:liveSnapshot?.cloud,gust:liveSnapshot?.gust,pressureTrend:liveSnapshot?.pressureTrend,seaTemp:liveSnapshot?.seaTemp,currentVelocity:liveSnapshot?.currentVelocity,wavePeriod:liveSnapshot?.wavePeriod});
+ const scored=fishingSuitability(fish,{wind,wave,pressure,region,month:new Date().getMonth(),time:liveSnapshot?.time,sunrise:liveSnapshot?.sunrise,sunset:liveSnapshot?.sunset,rain:liveSnapshot?.rain,cloud:liveSnapshot?.cloud,gust:liveSnapshot?.gust,pressureTrend:liveSnapshot?.pressureTrend,seaTemp:liveSnapshot?.seaTemp,currentVelocity:liveSnapshot?.currentVelocity,wavePeriod:liveSnapshot?.wavePeriod,solunarDay:solunarForecast[(liveSnapshot?.time||'').slice(0,10)]});
  let score=scored.score;
  if(wind!==null&&wind>30)tips.push('Rüzgâr kuvvetli; kıyı ve mendirekte güvenliği önceliklendir.');
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
