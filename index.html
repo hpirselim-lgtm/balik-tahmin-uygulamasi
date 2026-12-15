@@ -154,6 +154,7 @@ function saveFieldLog(){
 }
 
 let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null,liveSnapshot=null;
+window.rastgeleInitMap=initMap;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
 function renderSpeciesScience(){
  const fish=$('fish').value,model=speciesModels[fish];if(!model)return;
@@ -437,7 +438,6 @@ function initMap(){
   return true;
  }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
-window.rastgeleInitMap=initMap;
 function setMapPoint(lat,lon){
  selectedCoords={lat,lon};
  if(mapMarker)map.removeLayer(mapMarker);
