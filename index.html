@@ -93,9 +93,9 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 </main>
 <section class="card bottom" id="speciesScience"><h3 id="speciesScienceTitle">🔬 Seçili balığın bilimsel dosyası</h3><div id="speciesScienceContent"></div></section>
 <section class="card activity-card bottom" id="activitySection">
-<h3>📊 Saatlik Beslenme Aktivitesi</h3>
+<h3>📊 Saatlik Balık Aktivitesi</h3>
 <p class="activity-sub">Haftalık tahmin bölümünden bir gün seç. O günün 24 saatlik grafiği ve ayrıntıları burada görünsün.</p>
-<div class="legend"><span><i class="dot" style="background:#34d399"></i> Çok elverişli (80–100)</span><span><i class="dot" style="background:#22d3ee"></i> Elverişli (65–79)</span><span><i class="dot" style="background:#0284c7"></i> Orta (45–64) · Zayıf (25–44) · Elverişsiz (0–24)</span></div>
+<div class="legend"><span><i class="dot" style="background:#34d399"></i> Yüksek aktivite (80–100)</span><span><i class="dot" style="background:#22d3ee"></i> Orta aktivite (45–79)</span><span><i class="dot" style="background:#0284c7"></i> Düşük aktivite (0–44)</span></div>
 <div class="activity-chart" id="activityChart"><p class="empty">Saatlik verileri yüklediğinde aktivite grafiği burada oluşacak.</p></div>
 <div class="activity-labels" id="activityLabels"></div>
 <div class="activity-detail" id="activityDetail"><strong>Bilimsel aktivite modeli ayrıntıları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
@@ -399,19 +399,20 @@ function renderHourly(weather,marine,solunarByDay={}){
  });
  const groups={};allEntries.forEach(e=>(groups[e.dayKey]??=[]).push(e));
  const dayKeys=Object.keys(groups);let activeDay=dayKeys[0];
- const color=s=>s>=80?'#34d399':s>=65?'#22d3ee':s>=45?'#0284c7':'#64748b';
+ const color=s=>s>=80?'#34d399':s>=45?'#22d3ee':'#0284c7';
+ const activityLevel=s=>s==null?'Veri yok':s>=80?'Yüksek aktivite':s>=45?'Orta aktivite':'Düşük aktivite';
  function selectDay(dayKey){
   activeDay=dayKey;
   const entries=groups[dayKey]||[];
   const date=new Date(dayKey+'T12:00:00');
   const title=date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});
-  $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik ortak av endeksi v0.2';
+  $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik balık aktivitesi';
   $('activityChart').innerHTML=entries.map((e,i)=>'<button type="button" class="activity-hour'+(i===0?' selected':'')+'" data-hour-index="'+i+'" aria-label="'+e.timeLabel+' saatinde deneysel endeks '+(e.score===null?'hesaplanamadı':e.score)+'"><span class="activity-bar" style="height:'+(e.score===null?0:e.score)+'%;background:'+color(e.score===null?0:e.score)+'"></span></button>').join('');
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
-   const level=e.scoreType||'Puan yok';
-   $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">'+(e.score===null?'Saatlik bilimsel puan yok':'%'+e.score)+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p><p>🌊 Dalga periyodu: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+' · Yön: '+(e.waveDirection==null?'—':Math.round(e.waveDirection)+'°')+'</p><p>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+' · Akıntı: '+(e.currentVelocity==null?'—':Number(e.currentVelocity).toFixed(1)+' km/sa')+'</p><p>🌙 Solunar: '+(e.solunarDay?.events?.length?e.solunarDay.events.map(x=>x.phen+' '+new Date(x.time).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})).join(' · '):'Astronomik veri alınamadı')+' · Ay: '+(e.solunarDay?.phase||'—')+(e.solunarDay?.illum!=null?' %'+Math.round(e.solunarDay.illum):'')+'</p>'+(e.scoreBreakdown?.length?'<div class="score-breakdown"><strong>📊 Skor Detayı</strong>'+e.scoreBreakdown.map(x=>'<div class="score-breakdown-row"><span>'+x.name+'</span><b>'+x.earned+'/'+x.max+'</b><small>Ham değer '+x.raw+'/100</small></div>').join('')+'<p class="score-breakdown-note">Bileşen katkıları toplam ağırlık '+e.scoreWeightTotal+' üzerinden 100 puana normalize edilir. Eksik veri puana katılmaz.</p></div>':'<p>Skor bileşenleri için yeterli veri yok.</p>');
+   const level=activityLevel(e.score);
+   $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">'+(e.score===null?'Saatlik aktivite hesaplanamadı':'%'+e.score)+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p><p>🌊 Dalga periyodu: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+' · Yön: '+(e.waveDirection==null?'—':Math.round(e.waveDirection)+'°')+'</p><p>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+' · Akıntı: '+(e.currentVelocity==null?'—':Number(e.currentVelocity).toFixed(1)+' km/sa')+'</p><p>🌙 Solunar: '+(e.solunarDay?.events?.length?e.solunarDay.events.map(x=>x.phen+' '+new Date(x.time).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})).join(' · '):'Astronomik veri alınamadı')+' · Ay: '+(e.solunarDay?.phase||'—')+(e.solunarDay?.illum!=null?' %'+Math.round(e.solunarDay.illum):'')+'</p>'+(e.scoreBreakdown?.length?'<div class="score-breakdown"><strong>📊 Skor Detayı</strong>'+e.scoreBreakdown.map(x=>'<div class="score-breakdown-row"><span>'+x.name+'</span><b>'+x.earned+'/'+x.max+'</b><small>Ham değer '+x.raw+'/100</small></div>').join('')+'<p class="score-breakdown-note">Bileşen katkıları toplam ağırlık '+e.scoreWeightTotal+' üzerinden 100 puana normalize edilir. Eksik veri puana katılmaz.</p></div>':'<p>Skor bileşenleri için yeterli veri yok.</p>');
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
   if(entries.length)selectHour(0);
@@ -428,7 +429,7 @@ function renderHourly(weather,marine,solunarByDay={}){
    const value=Math.round((first.score+second.score)/2);
    if(!best||value>best.score)best={score:value,start:first.timeLabel,end:second.timeLabel};
   }
-  const summary=average===null?'Günlük puan hesaplanamadı':'Günlük ortalama '+average+'/100';
+  const summary=average===null?'Günlük puan hesaplanamadı':'Günlük ortalama '+average+'/100 · '+activityLevel(average);
   const bestText=best?' · En iyi 2 saat: '+best.start+'–'+best.end+' ('+best.score+')':'';
   return '<button type="button" class="day-heading" data-day="'+dayKey+'"><strong>'+date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})+'</strong><span>'+summary+bestText+'</span><span class="day-open">Günü aç ›</span></button>';
  }).join('');
