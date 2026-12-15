@@ -40,6 +40,8 @@ button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:75
 footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}.result{position:static}.fields{grid-template-columns:1fr 1fr}.container{width:min(100% - 20px,600px)}header{padding:13px}.pill{display:none}}
 @media(max-width:390px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.score{font-size:3.5rem}}
+/* Sade kullanıcı görünümü */
+.condition-field,#speciesScience,#activitySection,#fieldLog{display:none!important}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
 </head>
@@ -51,7 +53,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 </header>
 <section class="intro">
   <h2>Bugün av var mı?</h2>
-  <p>Her balık türü için ayrı bilimsel beslenme modeli. Kanıt yetersizse sistem tahmin uydurmaz.</p>
+  <p>Seçtiğin avlak, hedef balık ve yem için sade av koşulu değerlendirmesi.</p>
 </section>
 <main class="grid">
 <section class="card">
@@ -63,13 +65,13 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div id="mapPicker"><div id="pickMap"></div><p class="map-caption" id="mapCaption">Sade 2D haritada yer adlarını takip ederek avlağı bul ve noktaya dokun. Uydu veya 3D görünüm kullanılmaz.</p></div></div>
 <div class="field"><label for="fish">Hedef balık</label><select id="fish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Minekop</option></select></div>
 <div class="field"><label for="time">Av saati</label><select id="time"><option value="dawn">Gün doğumu</option><option value="day">Gündüz</option><option value="dusk">Gün batımı</option><option value="night">Gece</option></select></div>
-<div class="field"><label for="wind">Rüzgâr (km/sa)</label><input id="wind" type="number" min="0" max="150" value="10" inputmode="decimal"></div>
-<div class="field"><label for="wave">Dalga (metre)</label><input id="wave" type="number" min="0" max="10" step=".1" value="0.4" inputmode="decimal"></div>
-<div class="field"><label for="pressure">Basınç (hPa)</label><input id="pressure" type="number" min="900" max="1100" value="1013" inputmode="decimal"></div>
-<div class="field"><label for="trend">Basınç değişimi</label><select id="trend"><option value="stable">Sabit</option><option value="rising">Yükseliyor</option><option value="falling">Düşüyor</option></select></div>
-<div class="field"><label for="sky">Hava durumu</label><select id="sky"><option value="cloudy">Bulutlu</option><option value="clear">Açık / güneşli</option><option value="rain">Yağışlı</option><option value="storm">Fırtınalı</option></select></div>
-<div class="field"><label for="water">Su berraklığı</label><select id="water"><option value="clear">Berrak</option><option value="mixed">Hafif bulanık</option><option value="murky">Çok bulanık</option></select></div>
-<div class="field"><label for="current">Akıntı</label><select id="current"><option value="light">Hafif</option><option value="medium">Orta</option><option value="strong">Kuvvetli</option><option value="none">Yok / çok az</option></select></div>
+<div class="field condition-field"><label for="wind">Rüzgâr (km/sa)</label><input id="wind" type="number" min="0" max="150" value="10" inputmode="decimal"></div>
+<div class="field condition-field"><label for="wave">Dalga (metre)</label><input id="wave" type="number" min="0" max="10" step=".1" value="0.4" inputmode="decimal"></div>
+<div class="field condition-field"><label for="pressure">Basınç (hPa)</label><input id="pressure" type="number" min="900" max="1100" value="1013" inputmode="decimal"></div>
+<div class="field condition-field"><label for="trend">Basınç değişimi</label><select id="trend"><option value="stable">Sabit</option><option value="rising">Yükseliyor</option><option value="falling">Düşüyor</option></select></div>
+<div class="field condition-field"><label for="sky">Hava durumu</label><select id="sky"><option value="cloudy">Bulutlu</option><option value="clear">Açık / güneşli</option><option value="rain">Yağışlı</option><option value="storm">Fırtınalı</option></select></div>
+<div class="field condition-field"><label for="water">Su berraklığı</label><select id="water"><option value="clear">Berrak</option><option value="mixed">Hafif bulanık</option><option value="murky">Çok bulanık</option></select></div>
+<div class="field condition-field"><label for="current">Akıntı</label><select id="current"><option value="light">Hafif</option><option value="medium">Orta</option><option value="strong">Kuvvetli</option><option value="none">Yok / çok az</option></select></div>
 <div class="field full"><label for="bait">Kullanacağın yem</label><select id="bait"><option value="worm">Kurt / boru kurdu</option><option value="sulunez">Sülünez</option><option value="shrimp">Karides</option><option value="fish">Balık parçası</option><option value="artificial">Sahte yem</option><option value="bread">Ekmek / hamur</option></select></div>
 </div>
 <button class="primary" type="submit">🎯 AV TAHMİNİNİ HESAPLA</button>
@@ -78,7 +80,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 </form>
 </section>
 <aside class="card result" aria-live="polite">
-<div class="eyebrow">Tür bazlı bilimsel model · İlk sürüm</div>
+<div class="eyebrow">Av koşulu değerlendirmesi</div>
 <div class="score" id="score">—</div>
 <div class="score-label" id="scoreLabel">Bilimsel model kuruluyor</div>
 <div class="meter"><span id="meterFill"></span></div>
@@ -341,7 +343,7 @@ function renderHourly(weather,marine){
  }
  const dailyRows=dayKeys.map(dayKey=>{
   const items=groups[dayKey],date=new Date(dayKey+'T12:00:00'),validScores=items.filter(e=>Number.isFinite(e.score)),average=validScores.length?Math.round(validScores.reduce((sum,e)=>sum+e.score,0)/validScores.length):null;
-   return `<button type="button" class="day-heading" data-day="${dayKey}"><strong>${date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})}</strong><span>Günlük bilimsel endeks: ${average===null?'henüz hesaplanamıyor':'%'+average}</span><span class="day-open">Günü aç ›</span></button>`;
+   return `<button type="button" class="day-heading" data-day="${dayKey}"><strong>${date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})}</strong><span>Günlük özet</span><span class="day-open">Günü aç ›</span></button>`;
  }).join('');
  $('weeklyDays').innerHTML=dailyRows||'<p class="empty">Haftalık tahmin bulunamadı.</p>';
  document.querySelectorAll('.day-heading[data-day]').forEach(button=>button.addEventListener('click',()=>{
