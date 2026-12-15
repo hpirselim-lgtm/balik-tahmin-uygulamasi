@@ -20,8 +20,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:14px;ba
 .card h3{font-size:1.05rem;margin-bottom:14px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}
 label{font-size:.82rem;color:#c4d7e7;font-weight:650}
-input,select{width:100%;min-height:46px;border:1px solid #31506b;background:#091a2a;color:var(--txt);border-radius:11px;padding:10px 12px;font:inherit;font-size:.93rem;outline:none}
-input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #22d3ee20}
+input,select,textarea{width:100%;min-height:46px;border:1px solid #31506b;background:#091a2a;color:var(--txt);border-radius:11px;padding:10px 12px;font:inherit;font-size:.93rem;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #22d3ee20}
 .hint{font-size:.72rem;color:var(--muted)}
 button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:750;cursor:pointer}
 .primary{width:100%;margin-top:16px;background:linear-gradient(135deg,var(--cyan),var(--green));color:#04131b}
@@ -112,7 +112,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <section class="card bottom" id="fieldLog">
  <div class="history-head"><h3>🧾 Bilimsel model için av seansı kaydı</h3><span class="pill">SAHA VERİSİ</span></div>
  <p class="notice">Başarılı ve sıfır avlı seansları birlikte kaydet. Bu kayıtlar kişisel cihazında saklanır; hiçbir veri otomatik olarak sunucuya gönderilmez.</p>
- <div class="grid">
+ <div class="fields">
   <div class="field"><label for="logFish">Hedef tür</label><select id="logFish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Minekop / Kötek</option></select></div>
   <div class="field"><label for="logDate">Av tarihi ve başlangıç saati</label><input id="logDate" type="datetime-local"></div>
   <div class="field"><label for="logLocation">Avlak / ilçe</label><input id="logLocation" type="text" placeholder="Örn. Trabzon, Yalıncak"></div>
