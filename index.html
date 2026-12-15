@@ -422,7 +422,7 @@ function renderHourly(weather,marine,solunarByDay={}){
   selectDay(button.dataset.day);
   $('activitySection').scrollIntoView({behavior:'smooth',block:'start'});
  }));
- $('hourlyNote').textContent='Bir güne dokunarak o günün 24 saatlik aktivite grafiğini ve saatlik koşullarını görüntüle. Saatler avlak konumunun yerel saatine göredir.';
+ // Saatlik ayrıntılar seçili günün aktivite grafiğinde gösterilir; kaldırılmış hourlyNote alanına erişilmez.
  if(activeDay)selectDay(activeDay);
 }
 async function fetchLive(options={}){
