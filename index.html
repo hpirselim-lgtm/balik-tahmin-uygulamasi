@@ -332,7 +332,7 @@ function fishingSuitability(fish,c){
   return clamp(base);
  };
  const solunar=solunarScore(c.time,c.solunarDay),pressure=pressureScore(c.pressure,c.pressureTrend);
- const wind=windScore(c.wind),wave=waveScore(c.wave);
+ const wind=windScore(c.wind);
  let golden=null;
  if(c.time&&[c.sunrise,c.sunset].some(Boolean)){
   const t=new Date(c.time).getTime();
@@ -343,17 +343,16 @@ function fishingSuitability(fish,c){
  // Referans ekrandaki 95 puanlik dagilim korunur; eksik 5 puan kiyida dalgaya ayrilir.
  // Topluluk verisi bulunmadigindan 10 puanlik bilesen puana katilmaz.
  const parts=[
-  {name:'Solunar',value:solunar,weight:25},
+  {name:'Solunar',value:solunar,weight:45},
   {name:'Basınç',value:pressure,weight:35},
   {name:'Rüzgâr',value:wind,weight:10},
-  {name:'Dalga',value:wave,weight:5},
   {name:'Golden Hour',value:golden,weight:15}
  ].filter(x=>Number.isFinite(x.value));
  const availableWeight=parts.reduce((sum,x)=>sum+x.weight,0);
  const score=availableWeight?Math.round(parts.reduce((sum,x)=>sum+x.value*x.weight,0)/availableWeight):null;
- const dataCoverage=Math.round(availableWeight/100*100);
+ const dataCoverage=Math.round(availableWeight/105*100);
  const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);
- return {score,scoreType:score===null?'Puan hesaplanamadı':'Deneysel ortak av endeksi',environmentScore:score,feedingScore:null,scoreMethod:'Solunar 25, basınç 35, rüzgâr 10, dalga 5, Golden Hour 15. Topluluk verisi bulunmadığından puana katılmadı; mevcut bileşenler üzerinden normalize edildi.',weatherAdjustment:0,solarBonus:0,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar puanı USNO astronomik servisinin Ay doğuşu, batışı ve meridyen geçişi saatlerinden hesaplanır; veri yoksa puan dışarıda bırakılır.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:parts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,modelWarning:'Deneysel ortak av endeksidir; yakalama olasılığı değildir. Solunar saatleri USNO astronomik verilerinden hesaplanır, topluluk verisi kullanılmaz ve model saha kayıtlarıyla kalibre edilmemiştir.'};
+ return {score,scoreType:score===null?'Puan hesaplanamadı':'Deneysel ortak av endeksi',environmentScore:score,feedingScore:null,scoreMethod:'Solunar 45, basınç 35, rüzgâr 10, Golden Hour 15; mevcut bileşenlerin ağırlıklı ortalaması 100 puana normalize edilir. Topluluk verisi bulunmadığından puana katılmadı; mevcut bileşenler üzerinden normalize edildi.',weatherAdjustment:0,solarBonus:0,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar puanı USNO astronomik servisinin Ay doğuşu, batışı ve meridyen geçişi saatlerinden hesaplanır; veri yoksa puan dışarıda bırakılır.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:parts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,modelWarning:'Deneysel ortak av endeksidir; yakalama olasılığı değildir. Solunar saatleri USNO astronomik verilerinden hesaplanır, topluluk verisi kullanılmaz ve model saha kayıtlarıyla kalibre edilmemiştir.'};
 }
 function renderHourly(weather,marine,solunarByDay={}){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
@@ -381,7 +380,7 @@ function renderHourly(weather,marine,solunarByDay={}){
   const entries=groups[dayKey]||[];
   const date=new Date(dayKey+'T12:00:00');
   const title=date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});
-  $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik deneysel ortak endeks v0.1';
+  $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik ortak av endeksi v0.2';
   $('activityChart').innerHTML=entries.map((e,i)=>'<button type="button" class="activity-hour'+(i===0?' selected':'')+'" data-hour-index="'+i+'" aria-label="'+e.timeLabel+' saatinde deneysel endeks '+(e.score===null?'hesaplanamadı':e.score)+'"><span class="activity-bar" style="height:'+(e.score===null?0:e.score)+'%;background:'+color(e.score===null?0:e.score)+'"></span></button>').join('');
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
