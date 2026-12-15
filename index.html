@@ -84,13 +84,13 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="meter"><span id="meterFill"></span></div>
 <p id="summary">Bilgileri girdikten sonra tahmin ve öneriler burada görünecek.</p>
 <div class="advice"><strong>🎣 Av önerisi</strong><ul id="tips"><li>Koşulları girip hesaplama yap.</li></ul></div>
-<div class="notice">Bu puan, sınırlı çevresel verilerle hesaplanan temkinli bir koşul endeksidir; yakalama olasılığı veya bilimsel olarak doğrulanmış başarı yüzdesi değildir. Eksik yerel av kayıtları, su sıcaklığı, gerçek akıntı ve derinlik nedeniyle puan 40 ile sınırlandırılır. Su sıcaklığı, gelgit, derinlik ve yerel av kayıtları modele dahil değildir.</div>
+<div class="notice">Bu yüzde, sınırlı çevresel verilerle hesaplanan koşul uyum endeksidir; balığın yakalanma olasılığı veya bilimsel olarak doğrulanmış başarı yüzdesi değildir. Eksik yerel av kayıtları, su sıcaklığı, gerçek akıntı ve derinlik nedeniyle çok yüksek değerler sınırlandırılır. Su sıcaklığı, gelgit, derinlik ve yerel av kayıtları modele dahil değildir.</div>
 </aside>
 </main>
 <section class="card activity-card bottom" id="activitySection">
 <h3>📊 Günlük Balık Aktivite Grafiği</h3>
 <p class="activity-sub">Haftalık tahmin bölümünden bir gün seç. O günün 24 saatlik grafiği ve ayrıntıları burada görünsün.</p>
-<div class="legend"><span><i class="dot" style="background:#34d399"></i> Görece elverişli (32–40)</span><span><i class="dot" style="background:#22d3ee"></i> Orta (22–31)</span><span><i class="dot" style="background:#0284c7"></i> Düşük (3–21)</span></div>
+<div class="legend"><span><i class="dot" style="background:#34d399"></i> Çok elverişli (70–85)</span><span><i class="dot" style="background:#22d3ee"></i> Elverişli (55–69)</span><span><i class="dot" style="background:#0284c7"></i> Orta ve düşük (5–54)</span></div>
 <div class="activity-chart" id="activityChart"><p class="empty">Saatlik verileri yüklediğinde aktivite grafiği burada oluşacak.</p></div>
 <div class="activity-labels" id="activityLabels"></div>
 <div class="activity-detail" id="activityDetail"><strong>Av saati detayları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
@@ -158,8 +158,8 @@ function fishingSuitability(fish,c){
  const factors=[{v:windScore,w:.25},{v:waveScore,w:.25},{v:lightScore,w:.15},{v:currentScore,w:.12},{v:waterScore,w:.10},{v:rainScore,w:.07},{v:baitScore,w:.06}].filter(x=>x.v!==null);
  const totalWeight=factors.reduce((s,x)=>s+x.w,0);
  const raw=factors.reduce((s,x)=>s+x.v*x.w,0)/totalWeight;
- // Su sıcaklığı, akıntının gerçek yönü/hızı, derinlik ve yerel av kayıtları olmadığı için temkin payı.
- const score=Math.max(3,Math.min(40,Math.round(raw*0.62-8)));
+ // Yüzde, yakalama ihtimali değil koşul uyum endeksidir. Eksik yerel veriler nedeniyle 85 üzerinde gösterilmez.
+ const score=Math.max(5,Math.min(85,Math.round(raw*1.1)));
  const known=Number(windScore!==null)+Number(waveScore!==null)+Number(rainScore!==null);
  const confidence=known>=3?'Orta':known===2?'Düşük':'Çok düşük';
  return {score,confidence,windScore,waveScore,lightScore,currentScore,waterScore,rainScore,baitScore};
@@ -180,7 +180,7 @@ function renderHourly(weather,marine){
  });
  const groups={};allEntries.forEach(e=>(groups[e.dayKey]??=[]).push(e));
  const dayKeys=Object.keys(groups);let activeDay=dayKeys[0];
- const color=s=>s>=32?'#34d399':s>=22?'#22d3ee':'#0284c7';
+ const color=s=>s>=70?'#34d399':s>=55?'#22d3ee':s>=35?'#0284c7':'#64748b';
  function selectDay(dayKey){
   activeDay=dayKey;
   const entries=groups[dayKey]||[];
@@ -191,7 +191,7 @@ function renderHourly(weather,marine){
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
-   const level=e.score>=32?'Görece elverişli':e.score>=22?'Orta koşullar':'Düşük koşul uyumu';
+   const level=e.score>=70?'Çok elverişli':e.score>=55?'Elverişli':e.score>=35?'Orta koşullar':'Zayıf koşullar';
    $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p>';
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
@@ -274,7 +274,7 @@ async function calculate(){
  if(scored.confidence==='Düşük'||scored.confidence==='Çok düşük')tips.push('Veri güveni sınırlı: su sıcaklığı, gelgit/akıntı yönü, derinlik ve yerel av kayıtları henüz modele dahil değil.');
  if(!tips.length)tips.push('Koşul uyumu orta düzeyde. Avlakta su hareketini ve yem balığı varlığını gözlemle.');
 
- const label=score>=32?'Görece elverişli':score>=22?'Orta koşullar':score>=12?'Zayıf koşullar':'Elverişsiz koşullar';
+ const label=score>=70?'Çok elverişli':score>=55?'Elverişli':score>=35?'Orta koşullar':score>=20?'Zayıf koşullar':'Elverişsiz koşullar';
  $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Veri güveni: '+scored.confidence;$('meterFill').style.width=score+'%';
  $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde çevresel koşul uyumu '+score+'/100. Bu, yakalama olasılığı değildir.';
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
