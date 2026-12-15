@@ -184,16 +184,17 @@ function fishingSuitability(fish,c){
  const region=c.region||'Bölge belirsiz';
  const seasonal=seasonalFeedingEvidence(fish,c.month??new Date().getMonth(),region);
  const quantitative=quantitativeFeedingEvidence(fish,region);
- // Pilot v1: only a cautious seasonal adjustment where a Black Sea field study reports
- // a feeding-intensity signal. The +3 is an explicitly provisional UI calibration,
- // NOT a published biological coefficient or a catch-probability estimate.
- let seasonalAdjustment=0,scoreRationale='Bu tür/bölge için sayısal beslenme katsayısı yok; nötr 50 korunuyor.';
- if(fish==='mezgit'&&region==='Karadeniz'&&c.month>=2&&c.month<=7){
-  seasonalAdjustment=3;
-  scoreRationale='Orta Karadeniz’de 716 bireylik çalışma ilkbahar-yaz yoğun beslenme bildirdi. Güneydoğu Karadeniz’de mide boşluğu oranında mevsim farkı bulunmadığından düzeltme küçük (+3) ve düşük güvenlidir.';
+ // Seasonal feeding-evidence index, not catch probability:
+ // Bulgarian Black Sea horse-mackerel sample: empty stomachs 52.3% in spring,
+ // 32.4% in summer. Transform to non-empty stomach share (100 - empty %).
+ // Transfer to Turkish Black Sea is provisional and regionally limited.
+ let score=50,scoreRationale='Bu tür/bölge için karşılaştırılabilir sayısal mevsim ölçümü yok; nötr 50 korunuyor.',scoreType='Nötr / veri yetersiz';
+ if(fish==='istavrit'&&region==='Karadeniz'&&(c.month===4||c.month===5)){
+  score=47.7;scoreType='İlkbahar mide dolu örnek oranı';scoreRationale='Bulgaristan Karadeniz örnekleminde ilkbaharda boş mide %52,3; tamamlayıcısı %47,7 mide dolu örnek oranıdır. Bölgesel aktarım nedeniyle güven sınırlıdır.';
+ } else if(fish==='istavrit'&&region==='Karadeniz'&&(c.month===6||c.month===7)){
+  score=67.6;scoreType='Yaz mide dolu örnek oranı';scoreRationale='Bulgaristan Karadeniz örnekleminde yazın boş mide %32,4; tamamlayıcısı %67,6 mide dolu örnek oranıdır. Bölgesel aktarım nedeniyle güven sınırlıdır.';
  }
- const score=Math.max(0,Math.min(100,50+seasonalAdjustment));
- return {score,seasonalAdjustment,scoreRationale,dataCoverage,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Saatlik doğal beslenme katsayısı doğrulanmadı; saatlere göre puan değiştirilmiyor.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources};
+ return {score,scoreType,scoreRationale,dataCoverage,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Bu puan mevsimsel mide doluluğu göstergesidir; saatlik beslenme veya yakalama olasılığı değildir. Saatlere göre katsayı uygulanmıyor.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources};
 }
 function renderHourly(weather,marine){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
@@ -226,7 +227,7 @@ function renderHourly(weather,marine){
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
-   const level=e.score>50?'Ön mevsimsel endeks · düşük güven':'Nötr · katsayı yok';
+   const level=e.scoreType||'Mevsimsel gösterge';
    $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p><p>🌊 Dalga periyodu: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+' · Yön: '+(e.waveDirection==null?'—':Math.round(e.waveDirection)+'°')+'</p><p>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+' · Akıntı: '+(e.currentVelocity==null?'—':Number(e.currentVelocity).toFixed(1)+' km/sa')+'</p><p>📡 Kullanılabilir girdi kapsamı: %'+e.dataCoverage+' · Bilimsel kanıt: '+escapeHtml(e.evidenceLevel)+'</p><p>🔬 '+escapeHtml(e.evidenceNote)+'</p><p>📅 Mevsimsel bulgu: '+escapeHtml(e.seasonalLabel||'Veri yok')+' · Kanıt: '+escapeHtml(e.seasonalConfidence||'Belirsiz')+'</p><p>📐 Sayısal saha verisi: '+escapeHtml(e.quantitativeStatus||'Belirsiz')+'</p><p>'+escapeHtml(e.quantitativeDetail||'')+'</p><p>⏱️ Zaman notu: '+escapeHtml(e.timeEvidence)+'</p>';
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
@@ -313,9 +314,9 @@ async function calculate(){
  tips.push('Girdi kapsamı: %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. '+scored.evidenceNote+' Zaman notu: '+scored.timeEvidence);
  if(!tips.length)tips.push('Koşul uyumu orta düzeyde. Avlakta su hareketini ve yem balığı varlığını gözlemle.');
 
- const label=scored.seasonalAdjustment>0?'Ön mevsimsel endeks · düşük güven':'Nötr başlangıç · sayısal katsayı yok';
+ const label=scored.scoreType+' · mevsimsel gösterge';
  $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Girdi kapsamı: %'+scored.dataCoverage;$('meterFill').style.width=score+'%';
- $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde deneysel çevresel koşul uyumu '+score+'/100. Veri kapsamı %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. Bu puan yakalama olasılığı değildir. Yalnızca bilimsel çalışmanın desteklediği sınırlı mevsimsel bulgu pilot endekse küçük etki yapar; bu düzeltme yayınlanmış bir katsayı değildir. Saatlik hava ve deniz değişkenlerine henüz beslenme etkisi atanmaz. Puan yakalama olasılığı değildir.';
+ $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde deneysel çevresel koşul uyumu '+score+'/100. Veri kapsamı %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. Bu puan yakalama olasılığı değildir. Bu değer, ilgili çalışmadaki mide dolu örnek oranının 100 üzerinden gösterimidir; balık yakalama olasılığı değildir. Bulgaristan Karadeniz verisi Türkiye kıyılarına ihtiyatla aktarılır. Saatlik hava ve deniz değişkenlerine henüz beslenme etkisi atanmaz.';
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
  $('tips').innerHTML=tips.map(t=>'<li>'+escapeHtml(t)+'</li>').join('');
  const item={fish:fishNames[fish],location:$('location').value.trim()||'Belirtilmedi',date:new Date().toLocaleString('tr-TR'),score,conditions:'Rüzgâr '+(wind===null?'veri yok':wind+' km/sa')+' · Dalga '+(wave===null?'veri yok':wave+' m')};
