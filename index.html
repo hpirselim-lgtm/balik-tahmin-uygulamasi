@@ -99,7 +99,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="activity-chart" id="activityChart"><p class="empty">Saatlik verileri yüklediğinde aktivite grafiği burada oluşacak.</p></div>
 <div class="activity-labels" id="activityLabels"></div>
 <div class="activity-detail" id="activityDetail"><strong>Bilimsel aktivite modeli ayrıntıları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
-<p class="hourly-note">Grafikteki değerler deneysel beslenme aktivitesi endeksidir; balığın gerçekten beslendiğini kanıtlamaz ve saha gözlemleriyle henüz kalibre edilmemiştir.</p>
+
 </section>
 <section class="card bottom" id="hourlySection"><div class="history-head"><h3>🗓️ 7 Günlük Avlak Tahmini</h3><span class="pill">7 GÜN</span></div><div class="weekly-days" id="weeklyDays"></div><div class="hourly-grid" id="hourlyGrid"><p class="empty">Önce canlı hava ve deniz verilerini getir. Saatlik tahminler burada ayrı ayrı görünecek.</p></div><p class="hourly-note" id="hourlyNote">Saatler avlak konumunun yerel saatine göredir.</p></section>
 
@@ -280,17 +280,9 @@ function moonAgeDays(date){
 }
 function solunarScore(time){
  if(!time)return null;
- const d=new Date(time);if(!Number.isFinite(d.getTime()))return null;
- // Yaklaşık döngü: yeni ayda yerel öğlen, dolunayda gece yarısı.
- // Gerçek ay doğuşu/batışı veya meridyen geçişi verisi değildir.
- const age=moonAgeDays(d),transit=(12+age*0.8266)%24;
- const h=d.getHours()+d.getMinutes()/60;
- const distance=(x,y)=>{const v=Math.abs(x-y)%24;return Math.min(v,24-v)};
- const major=Math.min(distance(h,transit),distance(h,(transit+12)%24));
- const minor=Math.min(distance(h,(transit+6)%24),distance(h,(transit+18)%24));
- const majorScore=major<=1?100:major<=2?Math.round(100-(major-1)*35):35;
- const minorScore=minor<=0.5?75:minor<=1.5?Math.round(75-(minor-.5)*25):25;
- return Math.max(20,majorScore,minorScore);
+ // Gerçek ay doğuşu, batışı ve meridyen geçişi verisi bağlı değil.
+ // Saatlik solunar zirvesi uydurmak yerine nötr başlangıç değeri kullanılır.
+ return 50;
 }
 function fishingSuitability(fish,c){
  const model=speciesModels[fish]||speciesModels.levrek;
@@ -303,8 +295,9 @@ function fishingSuitability(fish,c){
  const waveScore=v=>v==null?null:v<=0.3?100:v<=0.7?75:v<=1.2?50:v<=1.8?25:5;
  const pressureScore=(v,trend)=>{
   if(v==null)return null;
-  let base=v>=1010&&v<=1025?90:v>=1000&&v<1010||v>1025&&v<=1030?75:v>=990&&v<1000||v>1030&&v<=1040?55:30;
-  if(trend==='stable')base+=10;else if(trend==='rising')base+=5;else if(trend==='falling')base-=10;
+  // Daha temkinli kıyı-avı ölçeği; tek bir basınç ölçümünü aşırı ödüllendirmez.
+  let base=v>=1005&&v<=1025?65:v>1025&&v<=1035?60:v>=995&&v<1005||v>1035&&v<=1045?50:35;
+  if(trend==='rising')base+=5;else if(trend==='falling')base-=5;
   return clamp(base);
  };
  const solunar=solunarScore(c.time),pressure=pressureScore(c.pressure,c.pressureTrend);
@@ -329,7 +322,7 @@ function fishingSuitability(fish,c){
  const score=availableWeight?Math.round(parts.reduce((sum,x)=>sum+x.value*x.weight,0)/availableWeight):null;
  const dataCoverage=Math.round(availableWeight/100*100);
  const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);
- return {score,scoreType:score===null?'Puan hesaplanamadı':'Deneysel ortak av endeksi',environmentScore:score,feedingScore:null,scoreMethod:'Solunar 25, basınç 35, rüzgâr 10, dalga 5, Golden Hour 15. Topluluk verisi bulunmadığından puana katılmadı; mevcut bileşenler üzerinden normalize edildi.',weatherAdjustment:0,solarBonus:0,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar saati yaklaşık ay döngüsünden hesaplanır; gerçek ay doğuşu, batışı ve meridyen geçişi verisi değildir.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:parts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,modelWarning:'Deneysel ortak av endeksidir; yakalama olasılığı değildir. Solunar saatleri yaklaşık hesaplanır, topluluk verisi kullanılmaz ve model saha kayıtlarıyla kalibre edilmemiştir.'};
+ return {score,scoreType:score===null?'Puan hesaplanamadı':'Deneysel ortak av endeksi',environmentScore:score,feedingScore:null,scoreMethod:'Solunar nötr başlangıç 25, basınç 35, rüzgâr 10, dalga 5, Golden Hour 15. Topluluk verisi bulunmadığından puana katılmadı; mevcut bileşenler üzerinden normalize edildi.',weatherAdjustment:0,solarBonus:0,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar puanı, gerçek ay doğuşu/batışı ve meridyen verisi bağlanana kadar nötr 50 kabul edilir.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:parts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,modelWarning:'Deneysel ortak av endeksidir; yakalama olasılığı değildir. Solunar saati nötr kabul edilir, topluluk verisi kullanılmaz ve model saha kayıtlarıyla kalibre edilmemiştir.'};
 }
 function renderHourly(weather,marine){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
