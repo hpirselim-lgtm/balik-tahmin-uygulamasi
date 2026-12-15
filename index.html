@@ -59,7 +59,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <form id="forecastForm">
 <div class="fields">
 <div class="field full"><label for="location">Avlak / bölge</label><input id="location" placeholder="Önce haritadan avlak noktası seç" value="" readonly>
-<div class="map-actions"><button class="secondary" id="toggleMap" type="button">📍 Haritadan avlak noktası seç</button></div>
+<div class="map-actions"><button class="secondary" id="toggleMap" type="button" onclick="var p=document.getElementById('mapPicker');p.classList.toggle('open');if(p.classList.contains('open')){document.getElementById('mapCaption').textContent='Harita hazırlanıyor…';setTimeout(function(){if(window.rastgeleInitMap){window.rastgeleInitMap();}else{document.getElementById('mapCaption').textContent='Harita motoru henüz hazır değil. Sayfayı yenileyip tekrar dene.';}},250);}">📍 Haritadan avlak noktası seç</button></div>
 <div id="mapPicker"><div id="pickMap"></div><p class="map-caption" id="mapCaption">Sade 2D haritada yer adlarını takip ederek avlağı bul ve noktaya dokun. Uydu veya 3D görünüm kullanılmaz.</p></div></div>
 <div class="field"><label for="fish">Hedef balık</label><select id="fish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Minekop</option></select></div>
 <div class="field"><label for="time">Av saati</label><select id="time"><option value="dawn">Gün doğumu</option><option value="day">Gündüz</option><option value="dusk">Gün batımı</option><option value="night">Gece</option></select></div>
@@ -437,6 +437,7 @@ function initMap(){
   return true;
  }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
+window.rastgeleInitMap=initMap;
 function setMapPoint(lat,lon){
  selectedCoords={lat,lon};
  if(mapMarker)map.removeLayer(mapMarker);
@@ -445,10 +446,7 @@ function setMapPoint(lat,lon){
  $('mapCaption').textContent='Seçilen konum: '+lat.toFixed(5)+', '+lon.toFixed(5)+'. Canlı hava ve deniz verileri bu noktadan otomatik alınıyor.';
  fetchLive();
 }
-$('toggleMap').addEventListener('click',()=>{
- const box=$('mapPicker');box.classList.toggle('open');
- if(box.classList.contains('open')){ $('mapCaption').textContent='Harita hazırlanıyor…'; setTimeout(()=>{if(!window.L){$('mapCaption').textContent='Harita motoru yüklenemedi. Safari sayfasını yenileyip tekrar dene.';return;}initMap();if(map){map.invalidateSize(true);if(mapMarker)map.panTo(mapMarker.getLatLng());}},250)}
-});
+// Panel açılışı doğrudan düğmenin onclick davranışında; burada çift dinleyici yok.
 form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
 
 $('saveFieldLog').addEventListener('click',saveFieldLog);
