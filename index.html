@@ -325,6 +325,20 @@ async function fetchSolunarForForecast(weather,lat,lon){
  }));
  return Object.fromEntries(results);
 }
+// Türün doğal diyetine göre yem uyumu: nitel kaynakları eşleştiren deneysel rehberdir.
+function speciesBaitCompatibility(fish,bait){
+ const profiles={
+  levrek:{worm:70,sulunez:70,shrimp:80,fish:90,artificial:85,bread:30,why:'Balık ve kabuklu ağırlıklı diyet; balık/sahte yem ve kabuklu taklitleriyle daha yakın eşleşme.'},
+  cipura:{worm:75,sulunez:90,shrimp:85,fish:55,artificial:30,bread:40,why:'Genç bireylerde kabuklular baskın; sülünez ve karides kabuklu-yumuşakça grubuna daha yakın.'},
+  istavrit:{worm:65,sulunez:50,shrimp:55,fish:80,artificial:75,bread:35,why:'Zooplankton ve küçük balıklar öne çıkar; küçük balık parçası/sahte yem kısmi diyet eşleşmesi sağlar.'},
+  eskina:{worm:85,sulunez:85,shrimp:90,fish:65,artificial:30,bread:20,why:'Trabzon ve Ordu mide içeriklerinde kabuklular ana besin grubu; karides ve kurt grubu daha yakın eşleşir.'},
+  mezgit:{worm:70,sulunez:65,shrimp:75,fish:90,artificial:45,bread:20,why:'Karadeniz diyet çalışmalarında hamsi, istavrit, çaça ve diğer balıklar öne çıkar; balık parçası diyetle daha yakın eşleşir.'},
+  palamut:{worm:20,sulunez:15,shrimp:25,fish:90,artificial:95,bread:10,why:'Pelajik, balıkçıl beslenme; küçük balık ve balık taklidi sahte yem daha yakın eşleşir.'},
+  'kötek':{worm:80,sulunez:85,shrimp:85,fish:85,artificial:35,bread:20,why:'Minekop/kötek için kabuklular ve balıklar diyet grubudur; yem uyumu genel diyet bilgisinden çıkarılmıştır.'}
+ };
+ const p=profiles[fish]||profiles.levrek;
+ return {score:p[bait]??50,reason:p.why,confidence:'Nitel diyet eşleştirmesi; sayısal saha katsayısı değil.'};
+}
 function fishingSuitability(fish,c){
  const model=speciesModels[fish]||speciesModels.levrek;
  const region=c.region||'Bölge belirsiz';
@@ -333,10 +347,8 @@ function fishingSuitability(fish,c){
  const audit=scientificEvidenceAudit(fish,region);
  const clamp=v=>Math.max(0,Math.min(100,v));
  const windScore=v=>v==null?null:v<=8?100:v<=15?75:v<=25?45:v<=35?20:5;
- const waveScore=v=>v==null?null:v<=0.3?100:v<=0.7?75:v<=1.2?50:v<=1.8?25:5;
  const pressureScore=(v,trend)=>{
   if(v==null)return null;
-  // Daha temkinli kıyı-avı ölçeği; tek bir basınç ölçümünü aşırı ödüllendirmez.
   let base=v>=1005&&v<=1025?65:v>1025&&v<=1035?60:v>=995&&v<1005||v>1035&&v<=1045?50:35;
   if(trend==='rising')base+=5;else if(trend==='falling')base-=5;
   return clamp(base);
@@ -350,26 +362,29 @@ function fishingSuitability(fish,c){
   const nearest=distances.length?Math.min(...distances):Infinity;
   golden=nearest<=30?100:nearest<=60?75:nearest<=90?40:0;
  }
- // Referans ekrandaki 95 puanlik dagilim korunur; eksik 5 puan kiyida dalgaya ayrilir.
- // Topluluk verisi bulunmadigindan 10 puanlik bilesen puana katilmaz.
- const parts=[
+ const environmentParts=[
   {name:'Solunar',value:solunar,weight:45},
   {name:'Basınç',value:pressure,weight:35},
   {name:'Rüzgâr',value:wind,weight:10},
   {name:'Golden Hour',value:golden,weight:15}
  ].filter(x=>Number.isFinite(x.value));
- const availableWeight=parts.reduce((sum,x)=>sum+x.weight,0);
- const score=availableWeight?Math.round(parts.reduce((sum,x)=>sum+x.value*x.weight,0)/availableWeight):null;
- const dataCoverage=Math.round(availableWeight/105*100);
+ const availableWeight=environmentParts.reduce((sum,x)=>sum+x.weight,0);
+ const environmentScore=availableWeight?Math.round(environmentParts.reduce((sum,x)=>sum+x.value*x.weight,0)/availableWeight):null;
  const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);
- return {score,scoreType:score===null?'Puan hesaplanamadı':'Deneysel ortak av endeksi',scoreBreakdown:parts.map(x=>({name:x.name,earned:Math.round(x.value*x.weight/100),max:x.weight,raw:Math.round(x.value)})),scoreWeightTotal:availableWeight,environmentScore:score,feedingScore:null,scoreMethod:'Solunar 45, basınç 35, rüzgâr 10, Golden Hour 15; mevcut bileşenlerin ağırlıklı ortalaması 100 puana normalize edilir. Topluluk verisi bulunmadığından puana katılmadı; mevcut bileşenler üzerinden normalize edildi.',weatherAdjustment:0,solarBonus:0,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar puanı USNO astronomik servisinin Ay doğuşu, batışı ve meridyen geçişi saatlerinden hesaplanır; veri yoksa puan dışarıda bırakılır.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:parts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,modelWarning:'Deneysel ortak av endeksidir; yakalama olasılığı değildir. Solunar saatleri USNO astronomik verilerinden hesaplanır, topluluk verisi kullanılmaz ve model saha kayıtlarıyla kalibre edilmemiştir.'};
+ const baitFit=speciesBaitCompatibility(fish,c.bait);
+ const feedingScore=clamp(Math.round(baitFit.score*0.8+feeding.score*0.2));
+ const score=environmentScore===null?null:Math.round(environmentScore*0.85+feedingScore*0.15);
+ const parts=environmentParts.map(x=>({name:x.name,earned:Math.round(x.value*x.weight*0.85)/100,max:x.weight*0.85,raw:Math.round(x.value)}));
+ parts.push({name:'Türün diyetine göre yem uyumu',earned:Math.round(feedingScore*15)/100,max:15,raw:feedingScore});
+ const dataCoverage=Math.round((availableWeight/105)*85+15);
+ return {score,scoreType:score===null?'Puan hesaplanamadı':'Tür bazlı deneysel av endeksi',scoreBreakdown:parts,scoreWeightTotal:100,environmentScore,feedingScore,scoreMethod:'Çevre endeksi %85, türün doğal diyetiyle yem uyumu %15. Yem uyumu nitel diyet eşleştirmesidir; yakalama oranı değildir.',dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar puanı USNO astronomik servisinin Ay doğuşu, batışı ve meridyen geçişi saatlerinden hesaplanır; veri yoksa puan dışarıda bırakılır.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:environmentParts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,baitFitScore:baitFit.score,baitFitReason:baitFit.reason,baitFitConfidence:baitFit.confidence,modelWarning:'Deneysel tür bazlı av endeksidir; yakalama olasılığı değildir. Tür farkı doğal diyet-yem uyumundan gelir; saatlik beslenme katsayıları doğrulanmadığı için kullanılmaz. Model saha av kayıtlarıyla kalibre edilmemiştir.'};
 }
 function renderHourly(weather,marine,solunarByDay={}){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
  if(!wh||!wh.time||!wh.time.length){$('hourlyGrid').innerHTML='<p class="empty">Saatlik hava tahmini alınamadı.</p>';return}
  const now=Date.now();let start=wh.time.findIndex(t=>new Date(t).getTime()>=now);if(start<0)start=0;
  const marineMap={};if(mh&&mh.time)mh.time.forEach((t,i)=>{marineMap[t]={wave:mh.wave_height?.[i]??null,currentVelocity:mh.ocean_current_velocity?.[i]??null,waveDirection:mh.wave_direction?.[i]??null,wavePeriod:mh.wave_period?.[i]??null,seaTemp:mh.sea_surface_temperature?.[i]??null}});
- const fish=$('fish').value;
+ const fish=$('fish').value,bait=$('bait').value;
  const allEntries=wh.time.slice(start,start+168).map((t,j)=>{
   const i=start+j,dt=new Date(t),hour=Number(t.slice(11,13)),wind=wh.wind_speed_10m?.[i],pressure=wh.pressure_msl?.[i],rain=wh.precipitation_probability?.[i],wave=marineMap[t]?.wave,cloud=wh.cloud_cover?.[i];
   const pressureTrend=wh.pressure_msl&&i>=3?(wh.pressure_msl[i]-wh.pressure_msl[i-3]>1?'rising':wh.pressure_msl[i]-wh.pressure_msl[i-3]<-1?'falling':'stable'):null;
@@ -378,7 +393,7 @@ function renderHourly(weather,marine,solunarByDay={}){
   const sunset=dailyIndex>=0?weather.daily.sunset?.[dailyIndex]:null;
   const nearSolar=stamp=>{if(!stamp)return false;const sh=Number(stamp.slice(11,13)),sm=Number(stamp.slice(14,16));return Math.abs(hour*60-(sh*60+sm))<=90;};
   const region=liveCoordinates?classifySeaRegion(liveCoordinates.lat,liveCoordinates.lon):'Bölge belirsiz';
-  const scored=fishingSuitability(fish,{wind,wave,pressure,rain,cloud,gust:wh.wind_gusts_10m?.[i],seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,wavePeriod:marineMap[t]?.wavePeriod,month:dt.getMonth(),region,pressureTrend,time:t,sunrise,sunset,solunarDay:solunarByDay[t.slice(0,10)]});
+  const scored=fishingSuitability(fish,{bait,wind,wave,pressure,rain,cloud,gust:wh.wind_gusts_10m?.[i],seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,wavePeriod:marineMap[t]?.wavePeriod,month:dt.getMonth(),region,pressureTrend,time:t,sunrise,sunset,solunarDay:solunarByDay[t.slice(0,10)]});
   const score=scored.score;
   return {t,dt,hour,wind,wave,pressure,pressureTrend,rain,cloud,scoreBreakdown:scored.scoreBreakdown,scoreWeightTotal:scored.scoreWeightTotal,solunarDay:solunarByDay[t.slice(0,10)],solunarScore:solunarScore(t,solunarByDay[t.slice(0,10)]),gust:wh.wind_gusts_10m?.[i],waveDirection:marineMap[t]?.waveDirection,wavePeriod:marineMap[t]?.wavePeriod,seaTemp:marineMap[t]?.seaTemp,currentVelocity:marineMap[t]?.currentVelocity,score,scoreType:scored.scoreType,scoreRationale:scored.scoreRationale,dataCoverage:scored.dataCoverage,evidenceLevel:scored.evidenceLevel,evidenceNote:scored.evidenceNote,timeEvidence:scored.timeEvidence,seasonalLabel:scored.seasonalLabel,seasonalConfidence:scored.seasonalConfidence,quantitativeStatus:scored.quantitativeStatus,quantitativeDetail:scored.quantitativeDetail,audit:scored.audit,seasonalScope:scored.seasonalScope,seasonalSource:scored.seasonalSource,quantitativeStatus:scored.quantitativeStatus,quantitativeDetail:scored.quantitativeDetail,quantitativeSource:scored.quantitativeSource,region:scored.region,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
  });
@@ -479,7 +494,7 @@ async function calculate(){
  if(![wind,wave,pressure].every(Number.isFinite)){ $('score').textContent='—';$('scoreLabel').textContent='Canlı veri eksik';$('meterFill').style.width='0%';$('summary').textContent='Rüzgâr, dalga veya basınç verisi seçilen koordinat için eksik. Eksik veriyle tahmin üretilmedi.';alert('Seçilen avlak için rüzgâr, dalga ve basınç verilerinin tamamı alınamadı. Eksik veriyle tahmin yapılmayacak.');return}
  const tips=[];
  const region=liveCoordinates?classifySeaRegion(liveCoordinates.lat,liveCoordinates.lon):'Bölge belirsiz';
- const scored=fishingSuitability(fish,{wind,wave,pressure,region,month:new Date().getMonth(),time:liveSnapshot?.time,sunrise:liveSnapshot?.sunrise,sunset:liveSnapshot?.sunset,rain:liveSnapshot?.rain,cloud:liveSnapshot?.cloud,gust:liveSnapshot?.gust,pressureTrend:liveSnapshot?.pressureTrend,seaTemp:liveSnapshot?.seaTemp,currentVelocity:liveSnapshot?.currentVelocity,wavePeriod:liveSnapshot?.wavePeriod,solunarDay:solunarForecast[(liveSnapshot?.time||'').slice(0,10)]});
+ const scored=fishingSuitability(fish,{bait,wind,wave,pressure,region,month:new Date().getMonth(),time:liveSnapshot?.time,sunrise:liveSnapshot?.sunrise,sunset:liveSnapshot?.sunset,rain:liveSnapshot?.rain,cloud:liveSnapshot?.cloud,gust:liveSnapshot?.gust,pressureTrend:liveSnapshot?.pressureTrend,seaTemp:liveSnapshot?.seaTemp,currentVelocity:liveSnapshot?.currentVelocity,wavePeriod:liveSnapshot?.wavePeriod,solunarDay:solunarForecast[(liveSnapshot?.time||'').slice(0,10)]});
  let score=scored.score;
  if(wind!==null&&wind>30)tips.push('Rüzgâr kuvvetli; kıyı ve mendirekte güvenliği önceliklendir.');
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
