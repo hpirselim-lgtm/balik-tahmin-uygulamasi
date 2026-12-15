@@ -120,69 +120,75 @@ function renderHistory(){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fishingSuitability(fish,c){
- // Provisional heuristic: not trained or validated against catch logs.
- // Species thresholds are starting assumptions and must be calibrated with local observations.
+ // Evidence-aware coastal fishing index; not a catch probability.
+ const clamp=v=>Math.max(0,Math.min(100,v));
+ const num=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v);
+ function rangeScore(value,range){
+  const v=num(value);if(v===null)return null;
+  const [lo,ideal,hard]=range;
+  if(v>=lo&&v<=ideal)return 75;
+  if(v<lo)return clamp(75-(lo-v)*5);
+  return clamp(75-(v-ideal)/(hard-ideal)*75);
+ }
  const profiles={
-  levrek:{wind:[5,18,30],wave:[.2,.9,1.8],twilight:1.0,night:.9},
-  cipura:{wind:[0,12,25],wave:[.1,.6,1.3],twilight:.8,night:.65},
-  istavrit:{wind:[0,13,25],wave:[0,.5,1.3],twilight:.9,night:.7},
-  eskina:{wind:[0,11,23],wave:[.1,.7,1.4],twilight:1.0,night:1.0},
-  mezgit:{wind:[0,13,25],wave:[0,.6,1.3],twilight:.75,night:.75},
-  palamut:{wind:[3,16,27],wave:[.2,.9,1.6],twilight:1.0,night:.7},
-  kötek:{wind:[0,13,24],wave:[0,.7,1.4],twilight:.8,night:.75}
+  levrek:{wind:[4,16,30],wave:[.1,.7,1.8]},
+  cipura:{wind:[0,12,25],wave:[0,.5,1.3]},
+  istavrit:{wind:[0,13,25],wave:[0,.5,1.3]},
+  eskina:{wind:[0,11,23],wave:[.1,.7,1.4]},
+  mezgit:{wind:[0,13,25],wave:[0,.6,1.3]},
+  palamut:{wind:[3,16,27],wave:[.2,.9,1.6]},
+  kötek:{wind:[0,13,24],wave:[0,.7,1.4]}
  };
  const p=profiles[fish]||profiles.levrek;
- function rangeScore(value,range){
-  if(value==null||!Number.isFinite(Number(value)))return null;
-  const v=Number(value),[lo,ideal,hard]=range;
-  if(v<=ideal&&v>=lo)return 100;
-  if(v>hard)return 0;
-  if(v<lo)return Math.max(0,Math.round(100*(1-(lo-v)/Math.max(lo,1))));
-  return Math.max(0,Math.round(100*(hard-v)/(hard-ideal)));
+ const windScore=rangeScore(c.wind,p.wind),waveScore=rangeScore(c.wave,p.wave);
+ // Neutral unless evidence supports a species-specific diel pattern.
+ let timeScore=50,timeEvidence='Doğrudan saha kanıtı yetersiz; nötr puan';
+ const month=num(c.month),hour=num(c.hour);
+ if(fish==='levrek'&&month!==null&&hour!==null){
+  const night=hour>=21||hour<5,day=hour>=8&&hour<17;
+  const summer=month>=5&&month<=9,winter=month===12||month<=2;
+  if(summer){timeScore=night?44:day?56:53;timeEvidence='Sınırlı: kontrollü çalışmada yaz-sonbahar gündüz eğilimi';}
+  else if(winter){timeScore=night?56:day?44:52;timeEvidence='Sınırlı: kontrollü çalışmada kışın geceye kayan beslenme';}
+  else{timeScore=50;timeEvidence='Sınırlı: mevsim geçişinde nötr kabul';}
+  if(c.nearSunriseOrSunset)timeScore=Math.max(timeScore,54);
  }
- const windScore=rangeScore(c.wind,p.wind);
- const waveScore=rangeScore(c.wave,p.wave);
- let lightScore=48;
- if(c.timeBand==='dawn'||c.timeBand==='dusk')lightScore=82*p.twilight;
- else if(c.timeBand==='night')lightScore=68*p.night;
- else if(c.timeBand==='day')lightScore=48;
- else if(c.sunrise&&c.sunset){
-  const mins=Number(c.hour??12)*60+Number(c.minute||0);
-  const rise=new Date(c.sunrise).getHours()*60+new Date(c.sunrise).getMinutes();
-  const set=new Date(c.sunset).getHours()*60+new Date(c.sunset).getMinutes();
-  const near=Math.min(Math.abs(mins-rise),Math.abs(mins-set));
-  lightScore=near<=90?82*p.twilight:(Number(c.hour)<5||Number(c.hour)>=22?68*p.night:45);
+ // One Arsin session is only a tiny local prior, not a species-wide rule.
+ if(fish==='eskina'&&c.localArsinRecord&&month===12&&hour!==null&&hour>=20&&hour<23){
+  timeScore=Math.min(58,timeScore+5);
+  timeEvidence='Çok sınırlı: tek Arsin av kaydı (20.30–23.00); doğrulanmamış yerel gözlem';
  }
- const pressureScore=c.pressureTrend==null?null:({falling:55,stable:50,rising:45})[c.pressureTrend]??50;
- const currentScore=({light:55,medium:70,strong:25,none:40})[c.current]??null;
- const waterScore=({clear:50,mixed:65,murky:35})[c.water]??null;
- // User-entered current and clarity are weak contextual inputs, not instrument readings.
+ const cloud=num(c.cloud),rain=num(c.rain),gust=num(c.gust);
+ const cloudScore=cloud===null?null:(cloud>=20&&cloud<=85?60:cloud<20?52:45);
+ const rainScore=rain===null?null:(rain>=70?25:rain>=35?45:60);
+ const gustScore=gust===null?null:(gust>=45?10:gust>=30?30:gust>=20?48:65);
+ const currentVelocity=num(c.currentVelocity);
+ const currentScore=currentVelocity===null?null:(currentVelocity<0.3?45:currentVelocity<1.2?65:currentVelocity<2.5?50:25);
+ const waterScore=({clear:50,mixed:55,murky:45})[c.water]??null;
  const factors=[
-  {v:windScore,w:.35,measured:true},
-  {v:waveScore,w:.35,measured:true},
-  {v:lightScore,w:.15,measured:false},
-  {v:pressureScore,w:.05,measured:false},
-  {v:currentScore,w:.05,measured:false},
-  {v:waterScore,w:.05,measured:false}
+  {v:windScore,w:.24},{v:waveScore,w:.24},{v:timeScore,w:.16},
+  {v:gustScore,w:.08},{v:cloudScore,w:.06},{v:rainScore,w:.06},
+  {v:currentScore,w:.08},{v:waterScore,w:.05}
  ].filter(x=>x.v!==null);
- const totalWeight=factors.reduce((s,x)=>s+x.w,0);
- const score=totalWeight?Math.max(0,Math.min(100,Math.round(factors.reduce((s,x)=>s+x.v*x.w,0)/totalWeight))):null;
- const measuredCount=factors.filter(x=>x.measured).length;
- const confidence=measuredCount===2?'Sınırlı — iki temel ölçüm var':measuredCount===1?'Düşük — bir temel ölçüm var':'Çok düşük — temel ölçüm eksik';
- return {score,confidence,windScore,waveScore,lightScore,currentScore,waterScore,pressureScore};
+ const totalWeight=factors.reduce((sum,x)=>sum+x.w,0);
+ const score=totalWeight?Math.round(factors.reduce((sum,x)=>sum+x.v*x.w,0)/totalWeight):null;
+ const confidence=factors.length>=7?'Orta — birden çok çevresel veri var':factors.length>=5?'Sınırlı — bazı veriler eksik':'Düşük — temel veriler eksik';
+ return {score,confidence,windScore,waveScore,timeScore,timeEvidence};
 }
-
 function renderHourly(weather,marine){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
  if(!wh||!wh.time||!wh.time.length){$('hourlyGrid').innerHTML='<p class="empty">Saatlik hava tahmini alınamadı.</p>';return}
  const now=Date.now();let start=wh.time.findIndex(t=>new Date(t).getTime()>=now);if(start<0)start=0;
- const marineMap={};if(mh&&mh.time)mh.time.forEach((t,i)=>{marineMap[t]=mh.wave_height?mh.wave_height[i]:null});
+ const marineMap={};if(mh&&mh.time)mh.time.forEach((t,i)=>{marineMap[t]={wave:mh.wave_height?.[i]??null,currentVelocity:mh.ocean_current_velocity?.[i]??null,waveDirection:mh.wave_direction?.[i]??null,wavePeriod:mh.wave_period?.[i]??null,seaTemp:mh.sea_surface_temperature?.[i]??null}});
  const fish=$('fish').value;
  const profile={levrek:{wind:[5,25],wave:[.3,1.5],night:true},cipura:{wind:[0,18],wave:[.1,.8],night:false},istavrit:{wind:[0,18],wave:[0,.8],night:false},eskina:{wind:[0,16],wave:[.1,.9],night:true},mezgit:{wind:[0,20],wave:[0,1],night:false},palamut:{wind:[0,22],wave:[.2,1.2],night:false},kötek:{wind:[0,18],wave:[0,.8],night:false}}[fish];
  const allEntries=wh.time.slice(start,start+168).map((t,j)=>{
-  const i=start+j,dt=new Date(t),hour=Number(t.slice(11,13)),wind=wh.wind_speed_10m?.[i],pressure=wh.pressure_msl?.[i],rain=wh.precipitation_probability?.[i],wave=marineMap[t],cloud=wh.cloud_cover?.[i];
+  const i=start+j,dt=new Date(t),hour=Number(t.slice(11,13)),wind=wh.wind_speed_10m?.[i],pressure=wh.pressure_msl?.[i],rain=wh.precipitation_probability?.[i],wave=marineMap[t]?.wave,cloud=wh.cloud_cover?.[i];
   const pressureTrend=wh.pressure_msl&&i>=3?(wh.pressure_msl[i]-wh.pressure_msl[i-3]>1?'rising':wh.pressure_msl[i]-wh.pressure_msl[i-3]<-1?'falling':'stable'):null;
-  const scored=fishingSuitability(fish,{wind,wave,rain,hour,minute:0,current:$('current').value,water:$('water').value,bait:$('bait').value,pressureTrend});
+  const dailyIndex=(weather.daily&&weather.daily.time)?weather.daily.time.indexOf(t.slice(0,10)):-1;
+  const sunrise=dailyIndex>=0?weather.daily.sunrise?.[dailyIndex]:null;
+  const sunset=dailyIndex>=0?weather.daily.sunset?.[dailyIndex]:null;
+  const nearSolar=stamp=>{if(!stamp)return false;const sh=Number(stamp.slice(11,13)),sm=Number(stamp.slice(14,16));return Math.abs(hour*60-(sh*60+sm))<=90;};
+  const scored=fishingSuitability(fish,{wind,wave,rain,cloud,gust:wh.wind_gusts_10m?.[i],hour,month:dt.getMonth()+1,current:$('current').value,water:$('water').value,pressureTrend,nearSunriseOrSunset:nearSolar(sunrise)||nearSolar(sunset),currentVelocity:marineMap[t]?.currentVelocity,localArsinRecord:/arsin/i.test($('location').value)});
   const score=scored.score;
   return {t,dt,hour,wind,wave,pressure,rain,score,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
  });
@@ -235,8 +241,8 @@ async function fetchLive(options={}){
    const geo=await geoRes.json();if(!geo.results||!geo.results.length)throw new Error('Konum bulunamadı. İl veya ilçe adıyla tekrar dene.');
    loc=geo.results[0];lat=loc.latitude;lon=loc.longitude;locationLabel=(loc.name||place)+(loc.admin1?', '+loc.admin1:'');
   }
-  const weatherUrl='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=wind_speed_10m,pressure_msl,cloud_cover,precipitation,weather_code&hourly=wind_speed_10m,pressure_msl,cloud_cover,precipitation_probability&daily=sunrise,sunset&forecast_days=7&timezone=auto&wind_speed_unit=kmh';
-  const marineUrl='https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lon+'&current=wave_height&hourly=wave_height&forecast_days=7&timezone=auto&length_unit=metric';
+  const weatherUrl='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,precipitation,weather_code&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,precipitation_probability&daily=sunrise,sunset&forecast_days=7&timezone=auto&wind_speed_unit=kmh';
+  const marineUrl='https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lon+'&current=wave_height,wave_direction,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&hourly=wave_height,wave_direction,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&forecast_days=7&timezone=auto&length_unit=metric';
   const responses=await Promise.all([fetch(weatherUrl),fetch(marineUrl)]);
   if(!responses[0].ok)throw new Error('Hava durumu verisi alınamadı.');
   const weather=await responses[0].json();
@@ -274,7 +280,8 @@ async function calculate(){
  if((wind!==null&&(!Number.isFinite(wind)||wind<0))||(wave!==null&&(!Number.isFinite(wave)||wave<0))||(pressure!==null&&(!Number.isFinite(pressure)||pressure<900||pressure>1100))||wind===null){alert('Lütfen rüzgâr, dalga ve basınç değerlerini kontrol et.');return}
  const tips=[];
  const timeBand=time;
- const scored=fishingSuitability(fish,{wind,wave,rain:null,hour:({dawn:6,day:13,dusk:19,night:22})[timeBand],timeBand,current,water,bait,pressure,pressureTrend:trend});
+ const calcHour=({dawn:6,day:13,dusk:19,night:22})[timeBand];
+ const scored=fishingSuitability(fish,{wind,wave,rain:null,hour:calcHour,month:new Date().getMonth()+1,current,water,bait,pressure,pressureTrend:trend,localArsinRecord:/arsin/i.test($('location').value),nearSunriseOrSunset:timeBand==='dawn'||timeBand==='dusk'});
  let score=scored.score;
  if(wind!==null&&wind>30)tips.push('Rüzgâr kuvvetli; kıyı ve mendirekte güvenliği önceliklendir.');
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
@@ -285,7 +292,7 @@ async function calculate(){
 
  const label=score>=80?'Çok elverişli':score>=65?'Elverişli':score>=45?'Orta koşullar':score>=25?'Zayıf koşullar':'Elverişsiz koşullar';
  $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Veri güveni: '+scored.confidence;$('meterFill').style.width=score+'%';
- $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde çevresel koşul uyumu '+score+'/100. Bu, yakalama olasılığı değildir.';
+ $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde çevresel koşul uyumu '+score+'/100. Bu, yakalama olasılığı değildir. Zaman kanıtı: '+scored.timeEvidence;
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
  $('tips').innerHTML=tips.map(t=>'<li>'+escapeHtml(t)+'</li>').join('');
  const item={fish:fishNames[fish],location:$('location').value.trim()||'Belirtilmedi',date:new Date().toLocaleString('tr-TR'),score,conditions:'Rüzgâr '+(wind===null?'veri yok':wind+' km/sa')+' · Dalga '+(wave===null?'veri yok':wave+' m')};
