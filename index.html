@@ -327,7 +327,7 @@ function fishingSuitability(fish,c){
  ].filter(x=>Number.isFinite(x.value));
  const availableWeight=parts.reduce((sum,x)=>sum+x.weight,0);
  const score=availableWeight?Math.round(parts.reduce((sum,x)=>sum+x.value*x.weight,0)/availableWeight):null;
- const dataCoverage=Math.round(availableWeight/90*100);
+ const dataCoverage=Math.round(availableWeight/100*100);
  const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);
  return {score,scoreType:score===null?'Puan hesaplanamadı':'Deneysel ortak av endeksi',environmentScore:score,feedingScore:null,scoreMethod:'Solunar 25, basınç 35, rüzgâr 10, dalga 5, Golden Hour 15. Topluluk verisi bulunmadığından puana katılmadı; mevcut bileşenler üzerinden normalize edildi.',weatherAdjustment:0,solarBonus:0,dataCoverage,audit,evidenceLevel:model.evidence,evidenceNote:model.basis,timeEvidence:'Solunar saati yaklaşık ay döngüsünden hesaplanır; gerçek ay doğuşu, batışı ve meridyen geçişi verisi değildir.',seasonalLabel:seasonal.label,seasonalConfidence:seasonal.confidence,seasonalScope:seasonal.scope,seasonalSource:seasonal.source,quantitativeStatus:quantitative.status,quantitativeDetail:quantitative.detail,quantitativeSource:quantitative.source,region,scientificName:model.scientific,sources:model.sources,environmentBreakdown:parts,feedingBase:feeding.base,feedingAdjustment:feeding.adjustment,feedingConfidence:feeding.confidence,feedingEvidence:feeding.evidence,feedingSource:feeding.source,modelWarning:'Deneysel ortak av endeksidir; yakalama olasılığı değildir. Solunar saatleri yaklaşık hesaplanır, topluluk verisi kullanılmaz ve model saha kayıtlarıyla kalibre edilmemiştir.'};
 }
