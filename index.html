@@ -73,8 +73,8 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="field full"><label for="bait">Kullanacağın yem</label><select id="bait"><option value="worm">Kurt / boru kurdu</option><option value="sulunez">Sülünez</option><option value="shrimp">Karides</option><option value="fish">Balık parçası</option><option value="artificial">Sahte yem</option><option value="bread">Ekmek / hamur</option></select></div>
 </div>
 <button class="primary" type="submit">🎯 AV TAHMİNİNİ HESAPLA</button>
-<button class="live-button" id="fetchLive" type="button">🌦️ Canlı hava ve deniz verisini getir</button>
-<p class="live-status" id="liveStatus" role="status">Konum adını girip canlı verileri yükleyebilirsin.</p>
+<button class="live-button" id="fetchLive" type="button">↻ Canlı verileri yenile</button>
+<p class="live-status" id="liveStatus" role="status">Uygulama açılırken konum, hava ve deniz verileri otomatik yükleniyor…</p>
 </form>
 </section>
 <aside class="card result" aria-live="polite">
@@ -467,12 +467,31 @@ $('exportFieldLogs').addEventListener('click',()=>{
  $('fieldLogStatus').textContent=records.length+' saha seansı JSON dosyası olarak dışa aktarıldı.';
 });
 $('fetchLive').addEventListener('click',fetchLive);
+async function autoLoadLiveData(){
+ $('liveStatus').textContent='📍 Mevcut konumun belirleniyor; hava ve deniz verileri otomatik alınacak…';
+ if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(async pos=>{
+   selectedCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};
+   $('location').value='Mevcut konum';
+   await fetchLive();
+  },async ()=>{
+   selectedCoords=null;
+   $('liveStatus').textContent='Konum izni alınamadı. Varsayılan avlak konumu ('+$('location').value+') için canlı veriler yükleniyor…';
+   await fetchLive();
+  },{enableHighAccuracy:false,timeout:8000,maximumAge:300000});
+ }else{
+  selectedCoords=null;
+  await fetchLive();
+ }
+}
 $('fish').addEventListener('change',renderSpeciesScience);
 $('clearHistory').addEventListener('click',()=>{if(confirm('Tüm av kayıtları silinsin mi?')){localStorage.removeItem(historyKey);renderHistory()}});
 renderHistory();
 renderFieldLogs();
 renderSpeciesScience();
 if($('logDate'))$('logDate').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+// Automatically load current-location weather and marine conditions on every app launch.
+setTimeout(autoLoadLiveData,250);
 })();
 </script>
 </body>
