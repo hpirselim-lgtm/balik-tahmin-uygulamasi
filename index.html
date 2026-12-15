@@ -423,15 +423,15 @@ async function calculate(){
  renderHistory();
 }
 function initMap(){
- if(map||!window.L)return;
- // Clean, flat 2D street map with readable place labels; no satellite or terrain layer.
- map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
-  maxZoom:20,
-  subdomains:'abcd',
-  attribution:'&copy; OpenStreetMap contributors &copy; CARTO'
- }).addTo(map);
- map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
+ if(map)return true;
+ if(!window.L){$('mapCaption').textContent='Harita kütüphanesi yüklenemedi. Sayfayı yenileyip tekrar dene.';return false;}
+ try{
+  map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
+  const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+  tiles.on('tileerror',()=>{$('mapCaption').textContent='Harita görüntüleri yüklenemedi. İnternet bağlantısını kontrol et.';});
+  map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
+  return true;
+ }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
 function setMapPoint(lat,lon){
  selectedCoords={lat,lon};
@@ -443,7 +443,7 @@ function setMapPoint(lat,lon){
 }
 $('toggleMap').addEventListener('click',()=>{
  const box=$('mapPicker');box.classList.toggle('open');
- if(box.classList.contains('open')){initMap();setTimeout(()=>map&&map.invalidateSize(),120)}
+ if(box.classList.contains('open')){const ready=initMap();if(ready)setTimeout(()=>{if(map){map.invalidateSize(true);if(mapMarker)map.panTo(mapMarker.getLatLng());}},350);else setTimeout(()=>{if(!map&&window.L){initMap();if(map)map.invalidateSize(true);}},900)}
 });
 form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
 
