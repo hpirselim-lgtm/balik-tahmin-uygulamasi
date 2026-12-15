@@ -169,8 +169,8 @@ function fishingSuitability(fish,c){
   {v:waterScore,w:.05}
  ].filter(x=>x.v!==null);
  const totalWeight=factors.reduce((sum,x)=>sum+x.w,0);
- const possibleWeight=.89;
- const dataCoverage=Math.round(totalWeight/possibleWeight*100);
+ const availableInputs=[windScore,waveScore,gustScore,cloudScore,rainScore,waterScore].filter(v=>v!==null).length;
+ const dataCoverage=Math.round(availableInputs/6*100);
  const score=totalWeight?Math.round(factors.reduce((sum,x)=>sum+x.v*x.w,0)/totalWeight):null;
  const evidenceLevel=fish==='levrek'?'Sınırlı': 'Yetersiz';
  let evidenceNote=fish==='levrek'
@@ -294,11 +294,11 @@ async function calculate(){
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
  if(trend==='falling')tips.push('Basınç düşüyor seçilmiş; bu tek başına balık aktivitesinin arttığını kanıtlamaz.');
  if(sky==='storm')tips.unshift('GÜVENLİK: Fırtınada, yıldırımda veya tehlikeli dalgada avlanma.');
- tips.push('Veri kapsamı: %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. '+scored.evidenceNote+' Zaman notu: '+scored.timeEvidence);
+ tips.push('Girdi kapsamı: %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. '+scored.evidenceNote+' Zaman notu: '+scored.timeEvidence);
  if(!tips.length)tips.push('Koşul uyumu orta düzeyde. Avlakta su hareketini ve yem balığı varlığını gözlemle.');
 
  const label=score>=80?'Çok elverişli':score>=65?'Elverişli':score>=45?'Orta koşullar':score>=25?'Zayıf koşullar':'Elverişsiz koşullar';
- $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Veri kapsamı: %'+scored.dataCoverage;$('meterFill').style.width=score+'%';
+ $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Girdi kapsamı: %'+scored.dataCoverage;$('meterFill').style.width=score+'%';
  $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde deneysel çevresel koşul uyumu '+score+'/100. Veri kapsamı %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. Bu puan yakalama olasılığı veya doğrulanmış başarı oranı değildir.';
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
  $('tips').innerHTML=tips.map(t=>'<li>'+escapeHtml(t)+'</li>').join('');
