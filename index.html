@@ -176,7 +176,7 @@ function quantitativeFeedingEvidence(fish,region){
  return {status:'Bu tür/bölge için kullanılabilir sayısal saha serisi bulunamadı',detail:'Kaynaklar diyet veya üreme biyolojisini açıklıyor; puan katsayısı oluşturacak karşılaştırılabilir mide doluluğu/aktivite zaman serisi bu sürümde yok.',source:null};
 }
 function scientificEvidenceAudit(fish,region){
- const localBlackSea=region==='Karadeniz';
+ const regionMatched=(['istavrit','mezgit','eskina','kötek'].includes(fish)&&region==='Karadeniz')||(fish==='palamut'&&['Karadeniz','Ege'].includes(region))||(fish==='cipura'&&['Marmara','Ege'].includes(region));
  const diet={
   levrek:'Genel tür diyeti biliniyor; Karadeniz yabani popülasyonuna ait karşılaştırılabilir seri yok.',
   cipura:'Çanakkale genç birey diyeti var; Karadeniz yetişkin popülasyonuna aktarılamaz.',
@@ -196,8 +196,8 @@ function scientificEvidenceAudit(fish,region){
   'kötek':'Mevsimsel mide doluluğu serisi yok.'
  }[fish]||'Mevsimsel veri yetersiz.';
  return {
-  diet:localBlackSea?diet:'Bölge eşleşmediği için Karadeniz diyet bulguları bu avlağa aktarılmıyor. '+diet,
-  seasonal:localBlackSea?seasonal:'Bölgesel aktarım uygun değil. '+seasonal,
+  diet:regionMatched?diet:'Bölge eşleşmediği için Karadeniz diyet bulguları bu avlağa aktarılmıyor. '+diet,
+  seasonal:regionMatched?seasonal:'Bölgesel aktarım uygun değil. '+seasonal,
   hourly:'Doğal ortamda, aynı tür ve bölgede doğrulanmış saatlik beslenme katsayısı yok.',
   environment:'Beslenme yoğunluğuna etkisi saha verisiyle kalibre edilmiş sıcaklık, dalga, akıntı veya basınç katsayısı yok.',
   catch:'Kıyı olta seansları ve sıfır av kayıtlarıyla doğrulanmış yakalama olasılığı modeli yok.',
