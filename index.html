@@ -339,7 +339,7 @@ function renderHourly(weather,marine){
  }
  const dailyRows=dayKeys.map(dayKey=>{
   const items=groups[dayKey],date=new Date(dayKey+'T12:00:00'),validScores=items.filter(e=>Number.isFinite(e.score)),average=validScores.length?Math.round(validScores.reduce((sum,e)=>sum+e.score,0)/validScores.length):null;
-  return '<button type="button" class="day-heading" data-day="'+dayKey+'"><strong>'+date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})+'</strong><span>Günlük bilimsel endeks: '+(average===null?'henüz hesaplanamıyor':'%'+average)</span><span class="day-open">Günü aç ›</span></button>';
+   return `<button type="button" class="day-heading" data-day="${dayKey}"><strong>${date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})}</strong><span>Günlük bilimsel endeks: ${average===null?'henüz hesaplanamıyor':'%'+average}</span><span class="day-open">Günü aç ›</span></button>`;
  }).join('');
  $('weeklyDays').innerHTML=dailyRows||'<p class="empty">Haftalık tahmin bulunamadı.</p>';
  document.querySelectorAll('.day-heading[data-day]').forEach(button=>button.addEventListener('click',()=>{
