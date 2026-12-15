@@ -35,7 +35,7 @@ button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:75
 .advice{margin-top:15px;text-align:left;background:#091a2a;border:1px solid var(--line);border-radius:13px;padding:13px}
 .advice strong{display:block;margin-bottom:5px}.advice ul{padding-left:18px;color:#c1d4e3;font-size:.84rem}
 .notice{font-size:.74rem;color:var(--muted);margin-top:14px;text-align:left}
-.hourly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.hour-card{background:#091a2a;border:1px solid var(--line);border-radius:12px;padding:11px}.hour-card strong{display:block;font-size:1rem;color:#b9f4fb;margin-bottom:5px}.hour-card span{display:block;color:#c5d8e7;font-size:.78rem}.hour-card small{display:block;color:var(--muted);font-size:.7rem;margin-top:5px}.hourly-note{color:var(--muted);font-size:.78rem;margin-top:10px}@media(max-width:520px){.hourly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.bottom{margin-top:16px}.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.hourly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.hour-card{background:#091a2a;border:1px solid var(--line);border-radius:12px;padding:11px}.hour-card strong{display:block;font-size:1rem;color:#b9f4fb;margin-bottom:5px}.hour-card span{display:block;color:#c5d8e7;font-size:.78rem}.hour-card small{display:block;color:var(--muted);font-size:.7rem;margin-top:5px}.hourly-note{color:var(--muted);font-size:.78rem;margin-top:10px}@media(max-width:520px){.hourly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.activity-card{margin-top:16px}.activity-sub{color:var(--muted);font-size:.9rem;margin:-6px 0 12px}.legend{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0 18px;color:#c5d8e7;font-size:.8rem}.legend span{display:flex;align-items:center;gap:6px}.dot{width:10px;height:10px;border-radius:3px;display:inline-block}.activity-chart{height:230px;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));align-items:end;gap:5px;border-bottom:1px solid #24435d;padding:0 0 8px}.activity-hour{height:100%;display:flex;align-items:end;justify-content:center;min-width:0;background:none;border:0;padding:0;cursor:pointer}.activity-bar{width:100%;max-width:24px;border-radius:9px 9px 0 0;min-height:8px;display:block;transition:height .2s,filter .2s}.activity-hour.selected .activity-bar{outline:3px solid #fff;outline-offset:2px;filter:brightness(1.1)}.activity-labels{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:5px;color:#7fa8c2;font-size:.68rem;text-align:center;padding-top:8px}.activity-detail{margin-top:16px;padding:13px;background:#091a2a;border:1px solid var(--line);border-radius:13px}.activity-detail strong{display:block;color:#b9f4fb;font-size:1rem;margin-bottom:5px}.activity-detail p{font-size:.84rem;color:#c5d8e7}.activity-detail .scoreline{font-size:1.5rem;font-weight:850;color:var(--green);margin-bottom:4px}@media(max-width:520px){.activity-chart{gap:3px;height:190px}.activity-labels{gap:3px;font-size:.59rem}.activity-bar{max-width:18px}}.bottom{margin-top:16px}.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .history-list{display:grid;gap:9px}.history-item{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;background:#091a2a;border:1px solid var(--line);border-radius:12px;font-size:.84rem}.history-item small{display:block;color:var(--muted)}.empty{color:var(--muted);font-size:.86rem}
 footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}.result{position:static}.fields{grid-template-columns:1fr 1fr}.container{width:min(100% - 20px,600px)}header{padding:13px}.pill{display:none}}
@@ -84,6 +84,15 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="notice">Bu sonuç, girdiğin bilgilere dayalı yaklaşık bir değerlendirmedir; canlı meteoroloji, deniz şamandırası veya garanti edilmiş balık tahmini değildir.</div>
 </aside>
 </main>
+<section class="card activity-card bottom" id="activitySection">
+<h3>📊 24 Saatlik Balık Aktivite Grafiği</h3>
+<p class="activity-sub">Saatlerin üzerine dokunarak o saatin detaylı av tahminini görebilirsin.</p>
+<div class="legend"><span><i class="dot" style="background:#34d399"></i> Pik (80+)</span><span><i class="dot" style="background:#22d3ee"></i> Yüksek (60–79)</span><span><i class="dot" style="background:#0284c7"></i> Orta / düşük</span></div>
+<div class="activity-chart" id="activityChart"><p class="empty">Saatlik verileri yüklediğinde aktivite grafiği burada oluşacak.</p></div>
+<div class="activity-labels" id="activityLabels"></div>
+<div class="activity-detail" id="activityDetail"><strong>Av saati detayları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
+<p class="hourly-note">Bu grafik hava, rüzgâr, dalga ve hedef balık için genel zaman aralıklarından türetilen yaklaşık bir aktivite puanıdır; balık yoğunluğunu doğrudan ölçmez.</p>
+</section>
 <section class="card bottom" id="hourlySection"><div class="history-head"><h3>🕒 Saat saat avlak tahmini</h3><span class="pill">24 SAAT</span></div><div class="hourly-grid" id="hourlyGrid"><p class="empty">Önce canlı hava ve deniz verilerini getir. Saatlik tahminler burada ayrı ayrı görünecek.</p></div><p class="hourly-note" id="hourlyNote">Saatler avlak konumunun yerel saatine göredir.</p></section>
 <section class="card bottom">
 <div class="history-head"><h3>📒 Son av kayıtların</h3><button class="secondary" id="clearHistory" type="button">Kayıtları temizle</button></div>
@@ -109,13 +118,34 @@ function renderHourly(weather,marine){
  if(!wh||!wh.time||!wh.time.length){$('hourlyGrid').innerHTML='<p class="empty">Saatlik hava tahmini alınamadı.</p>';return}
  const now=Date.now();let start=wh.time.findIndex(t=>new Date(t).getTime()>=now);if(start<0)start=0;
  const marineMap={};if(mh&&mh.time)mh.time.forEach((t,i)=>{marineMap[t]=mh.wave_height?mh.wave_height[i]:null});
- const rows=wh.time.slice(start,start+24).map((t,j)=>{
-  const i=start+j,dt=new Date(t),time=dt.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),day=dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'short'});
-  const wind=wh.wind_speed_10m&&wh.wind_speed_10m[i],pressure=wh.pressure_msl&&wh.pressure_msl[i],rain=wh.precipitation_probability&&wh.precipitation_probability[i],wave=marineMap[t];
-  return '<div class="hour-card"><strong>'+time+'</strong><small>'+day+'</small><span>💨 Rüzgâr: '+(wind==null?'—':Math.round(wind)+' km/sa')+'</span><span>🌊 Dalga: '+(wave==null?'—':Number(wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(pressure==null?'—':Math.round(pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(rain==null?'—':Math.round(rain)+'%')+'</span></div>';
- }).join('');
+ const fish=$('fish').value;
+ const profile={levrek:{wind:[5,25],wave:[.3,1.5],night:true},cipura:{wind:[0,18],wave:[.1,.8],night:false},istavrit:{wind:[0,18],wave:[0,.8],night:false},eskina:{wind:[0,16],wave:[.1,.9],night:true},mezgit:{wind:[0,20],wave:[0,1],night:false},palamut:{wind:[0,22],wave:[.2,1.2],night:false},kötek:{wind:[0,18],wave:[0,.8],night:false}}[fish];
+ const entries=wh.time.slice(start,start+24).map((t,j)=>{
+  const i=start+j,dt=new Date(t),hour=dt.getHours(),wind=wh.wind_speed_10m?.[i],pressure=wh.pressure_msl?.[i],rain=wh.precipitation_probability?.[i],wave=marineMap[t],cloud=wh.cloud_cover?.[i];
+  let score=52;
+  if(wind!=null){if(wind>=profile.wind[0]&&wind<=profile.wind[1])score+=13;else if(wind>32)score-=22;else score-=5}
+  if(wave!=null){if(wave>=profile.wave[0]&&wave<=profile.wave[1])score+=13;else if(wave>1.8)score-=20;else score-=4}
+  if([5,6,7,18,19,20].includes(hour))score+=14;
+  else if(profile.night&&(hour>=21||hour<=4))score+=8;
+  if(cloud!=null){if(cloud>=35&&cloud<=85)score+=4;else if(cloud>95)score-=2}
+  if(rain!=null&&rain>75)score-=5;
+  if(pressure!=null&&pressure>=1005&&pressure<=1025)score+=4;
+  score=Math.max(8,Math.min(96,Math.round(score)));
+  return {t,dt,hour,wind,wave,pressure,rain,score};
+ });
+ const color=s=>s>=80?'#34d399':s>=60?'#22d3ee':'#0284c7';
+ $('activityChart').innerHTML=entries.map((e,i)=>'<button type="button" class="activity-hour'+(i===0?' selected':'')+'" data-hour-index="'+i+'" aria-label="'+e.hour+':00 av verimi yüzde '+e.score+'"><span class="activity-bar" style="height:'+e.score+'%;background:'+color(e.score)+'"></span></button>').join('');
+ $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?String(e.hour).padStart(2,'0')+':00':'')+'</span>').join('');
+ function selectHour(index){
+  const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
+  const level=e.score>=80?'Pik aktivite':e.score>=60?'Yüksek aktivite':'Orta / düşük aktivite';
+  $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+String(e.hour).padStart(2,'0')+':00</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p>';
+ }
+ document.querySelectorAll('.activity-hour').forEach((b,i)=>b.addEventListener('click',()=>selectHour(i)));
+ if(entries.length)selectHour(0);
+ const rows=entries.map(e=>'<div class="hour-card"><strong>'+String(e.hour).padStart(2,'0')+':00</strong><small>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'short'})+'</small><span>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+'</span><span>🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</span><span>🎣 Aktivite: %'+e.score+'</span></div>').join('');
  $('hourlyGrid').innerHTML=rows||'<p class="empty">Saatlik tahmin bulunamadı.</p>';
- $('hourlyNote').textContent='Önümüzdeki '+Math.min(24,wh.time.length-start)+' saat listeleniyor. Saatler avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
+ $('hourlyNote').textContent='Önümüzdeki '+entries.length+' saat listeleniyor. Saatler avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
 }
 async function fetchLive(){
  const place=$('location').value.trim();
