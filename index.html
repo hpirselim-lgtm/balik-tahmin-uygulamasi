@@ -18,7 +18,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:14px;ba
 .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
 .card{background:rgba(15,35,56,.88);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 12px 30px #0003}
 .card h3{font-size:1.05rem;margin-bottom:14px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}#forecastForm .field:not(:has(#location)):not(:has(#fish)):not(:has(#bait)){display:none}#forecastForm .field:has(#bait){grid-column:1/-1}
 label{font-size:.82rem;color:#c4d7e7;font-weight:650}
 input,select,textarea{width:100%;min-height:46px;border:1px solid #31506b;background:#091a2a;color:var(--txt);border-radius:11px;padding:10px 12px;font:inherit;font-size:.93rem;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #22d3ee20}
@@ -73,7 +73,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="field full"><label for="bait">Kullanacağın yem</label><select id="bait"><option value="worm">Kurt / boru kurdu</option><option value="sulunez">Sülünez</option><option value="shrimp">Karides</option><option value="fish">Balık parçası</option><option value="artificial">Sahte yem</option><option value="bread">Ekmek / hamur</option></select></div>
 </div>
 <button class="primary" type="submit">🎯 AV TAHMİNİNİ HESAPLA</button>
-<button class="live-button" id="fetchLive" type="button">↻ Seçilen noktanın verilerini yenile</button>
+
 <p class="live-status" id="liveStatus" role="status">Önce haritadan avlanacağın noktayı seç. Hava ve deniz verileri otomatik yüklenecek.</p>
 </form>
 </section>
