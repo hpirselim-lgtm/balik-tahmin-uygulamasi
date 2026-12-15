@@ -42,6 +42,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 @media(max-width:390px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.score{font-size:3.5rem}}
 /* Sade kullanıcı görünümü */
 .condition-field,#speciesScience,#activitySection,#fieldLog{display:none!important}
+#pickMap .leaflet-tile{filter:brightness(.68) invert(1) hue-rotate(180deg) saturate(.72) contrast(1.08)}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
 </head>
@@ -429,13 +430,9 @@ function initMap(){
  if(!window.L){$('mapCaption').textContent='Harita motoru yüklenemedi. Sayfayı yenileyip tekrar dene.';return false;}
  try{
   map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
-  let fallbackUsed=false;
-  const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'&copy; OpenStreetMap contributors &copy; CARTO'});
   const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'&copy; OpenStreetMap contributors'});
-  carto.addTo(map);
-  carto.on('tileerror',()=>{if(!fallbackUsed){fallbackUsed=true;if(map.hasLayer(carto))map.removeLayer(carto);osm.addTo(map);$('mapCaption').textContent='Koyu harita yüklenemedi; standart OpenStreetMap deneniyor…';}});
-  osm.on('tileerror',()=>{$('mapCaption').textContent='Harita sunucularına erişilemiyor. Ağ bağlantısını veya içerik engelleyici ayarlarını kontrol et.';});
-  carto.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
+  osm.addTo(map);
+  osm.on('tileerror',()=>{$('mapCaption').textContent='OpenStreetMap görüntüleri yüklenemedi. İnternet bağlantısını veya içerik engelleyici ayarlarını kontrol et.';});
   osm.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
   map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
   setTimeout(()=>map&&map.invalidateSize(true),300);
