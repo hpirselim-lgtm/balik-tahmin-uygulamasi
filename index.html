@@ -284,7 +284,7 @@ function fishingSuitability(fish,c){
   {name:'Basınç',value:pressureScore(c.pressure),weight:0.15}
  ].filter(x=>Number.isFinite(x.value));
  const totalWeight=parts.reduce((s,x)=>s+x.weight,0);
- const environmentScore=totalWeight?Math.round(parts.reduce((s,x)=>s+x.value*x.weight,0)/totalWeight):null;
+ const environmentScore=parts.length===3&&totalWeight===1?Math.round(parts.reduce((s,x)=>s+x.value*x.weight,0)/totalWeight):null;
  // No species has a validated, comparable monthly/hourly stomach-fullness curve for this coast.
  // 50 is a neutral placeholder, explicitly not an observed feeding rate.
  const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);
@@ -373,7 +373,7 @@ async function fetchLive(options={}){
   const wind=Number.isFinite(current.wind_speed_10m)?current.wind_speed_10m:(wi>=0?weather.hourly.wind_speed_10m[wi]:null);
   const pressure=Number.isFinite(current.pressure_msl)?current.pressure_msl:(wi>=0?weather.hourly.pressure_msl[wi]:null);
   let wave=marine&&marine.current&&Number.isFinite(marine.current.wave_height)?marine.current.wave_height:(mi>=0?marine.hourly.wave_height[mi]:null);
-  liveSnapshot={wind,pressure,wave,gust:Number.isFinite(current.wind_gusts_10m)?current.wind_gusts_10m:(wi>=0?weather.hourly.wind_gusts_10m?.[wi]:null),cloud:Number.isFinite(current.cloud_cover)?current.cloud_cover:(wi>=0?weather.hourly.cloud_cover?.[wi]:null),rain:Number.isFinite(current.precipitation)?current.precipitation:(wi>=0?weather.hourly.precipitation_probability?.[wi]:null),seaTemp:marine?.current?.sea_surface_temperature??(mi>=0?marine?.hourly?.sea_surface_temperature?.[mi]:null),currentVelocity:marine?.current?.ocean_current_velocity??(mi>=0?marine?.hourly?.ocean_current_velocity?.[mi]:null),wavePeriod:marine?.current?.wave_period??(mi>=0?marine?.hourly?.wave_period?.[mi]:null)};
+  liveSnapshot={wind,pressure,wave,weatherCode:current.weather_code,gust:Number.isFinite(current.wind_gusts_10m)?current.wind_gusts_10m:(wi>=0?weather.hourly.wind_gusts_10m?.[wi]:null),cloud:Number.isFinite(current.cloud_cover)?current.cloud_cover:(wi>=0?weather.hourly.cloud_cover?.[wi]:null),rain:Number.isFinite(current.precipitation)?current.precipitation:(wi>=0?weather.hourly.precipitation_probability?.[wi]:null),seaTemp:marine?.current?.sea_surface_temperature??(mi>=0?marine?.hourly?.sea_surface_temperature?.[mi]:null),currentVelocity:marine?.current?.ocean_current_velocity??(mi>=0?marine?.hourly?.ocean_current_velocity?.[mi]:null),wavePeriod:marine?.current?.wave_period??(mi>=0?marine?.hourly?.wave_period?.[mi]:null)};
   if(wind!==null)$('wind').value=Math.round(wind);else $('wind').value='';
   if(wi>=3&&weather.hourly.pressure_msl){const delta=weather.hourly.pressure_msl[wi]-weather.hourly.pressure_msl[wi-3];$('trend').value=delta>1?'rising':delta< -1?'falling':'stable';}
   if(pressure!==null)$('pressure').value=Math.round(pressure);else $('pressure').value='';
@@ -396,18 +396,15 @@ async function calculate(){
  const liveOk=await fetchLive({quiet:true});
  submitButton.disabled=false;submitButton.textContent='🎯 AV TAHMİNİNİ HESAPLA';
  if(!liveOk){alert('Canlı hava ve deniz verileri alınamadı. İnternet bağlantını ve avlak konumunu kontrol edip tekrar dene. Eski verilerle hesaplama yapılmadı.');return}
- const fish=$('fish').value,time=$('time').value,wind=$('wind').value.trim()===''?null:Number($('wind').value),wave=$('wave').value.trim()===''?null:Number($('wave').value),pressure=$('pressure').value.trim()===''?null:Number($('pressure').value),trend=$('trend').value,sky=$('sky').value,water=$('water').value,current=$('current').value,bait=$('bait').value;
- if((wind!==null&&(!Number.isFinite(wind)||wind<0))||(wave!==null&&(!Number.isFinite(wave)||wave<0))||(pressure!==null&&(!Number.isFinite(pressure)||pressure<900||pressure>1100))||wind===null){alert('Lütfen rüzgâr, dalga ve basınç değerlerini kontrol et.');return}
+ const fish=$('fish').value,wind=liveSnapshot?.wind,wave=liveSnapshot?.wave,pressure=liveSnapshot?.pressure,bait=$('bait').value;
+ if(![wind,wave,pressure].every(Number.isFinite)){ $('score').textContent='—';$('scoreLabel').textContent='Canlı veri eksik';$('meterFill').style.width='0%';$('summary').textContent='Rüzgâr, dalga veya basınç verisi seçilen koordinat için eksik. Eksik veriyle tahmin üretilmedi.';alert('Seçilen avlak için rüzgâr, dalga ve basınç verilerinin tamamı alınamadı. Eksik veriyle tahmin yapılmayacak.');return}
  const tips=[];
- const timeBand=time;
- const calcHour=({dawn:6,day:13,dusk:19,night:22})[timeBand];
  const region=liveCoordinates?classifySeaRegion(liveCoordinates.lat,liveCoordinates.lon):'Bölge belirsiz';
  const scored=fishingSuitability(fish,{wind,wave,pressure,region,month:new Date().getMonth(),rain:liveSnapshot?.rain,cloud:liveSnapshot?.cloud,gust:liveSnapshot?.gust,seaTemp:liveSnapshot?.seaTemp,currentVelocity:liveSnapshot?.currentVelocity,wavePeriod:liveSnapshot?.wavePeriod});
  let score=scored.score;
  if(wind!==null&&wind>30)tips.push('Rüzgâr kuvvetli; kıyı ve mendirekte güvenliği önceliklendir.');
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
- if(trend==='falling')tips.push('Basınç düşüyor seçilmiş; bu tek başına balık aktivitesinin arttığını kanıtlamaz.');
- if(sky==='storm')tips.unshift('GÜVENLİK: Fırtınada, yıldırımda veya tehlikeli dalgada avlanma.');
+ if(liveSnapshot.weatherCode===95||liveSnapshot.weatherCode===96||liveSnapshot.weatherCode===99)tips.unshift('GÜVENLİK: Seçilen avlakta fırtına veya gök gürültülü sağanak işareti var. Avlanma güvenliğini önceliklendir.');
  tips.push('Girdi kapsamı: %'+scored.dataCoverage+'. Bilimsel kanıt düzeyi: '+scored.evidenceLevel+'. '+scored.evidenceNote+' Zaman notu: '+scored.timeEvidence);
  tips.push('Puan bileşenleri: çevre '+(scored.environmentScore===null?'hesaplanamadı':scored.environmentScore+'/100')+' (rüzgâr %45, dalga %40, basınç %15); tür beslenme endeksi '+scored.feedingScore+'/100 (başlangıç '+scored.feedingBase+', mevsim düzeltmesi '+(scored.feedingAdjustment>=0?'+':'')+scored.feedingAdjustment+'). Kanıt: '+scored.feedingConfidence+'. '+scored.feedingEvidence);
  tips.push('Bilimsel model denetimi — Diyet: '+scored.audit.diet+' Mevsim: '+scored.audit.seasonal+' Saatlik: '+scored.audit.hourly+' Çevresel kalibrasyon: '+scored.audit.environment+' Yakalama doğrulaması: '+scored.audit.catch);
