@@ -64,7 +64,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="fields">
 <div class="field full"><label for="location">Avlak / bölge</label><input id="location" placeholder="Önce haritadan avlak noktası seç" value="" readonly>
 <div class="map-actions"><button class="secondary" id="toggleMap" type="button" onclick="var p=document.getElementById('mapPicker');p.classList.toggle('open');if(p.classList.contains('open')){document.getElementById('mapCaption').textContent='Harita hazırlanıyor…';setTimeout(function(){if(window.rastgeleInitMap){window.rastgeleInitMap();}else{document.getElementById('mapCaption').textContent='Harita motoru henüz hazır değil. Sayfayı yenileyip tekrar dene.';}},250);}">📍 Haritadan avlak noktası seç</button></div>
-<div id="mapPicker"><div id="pickMap"></div><p class="map-caption" id="mapCaption">Sade 2D haritada yer adlarını takip ederek avlağı bul ve noktaya dokun. Uydu veya 3D görünüm kullanılmaz.</p></div></div>
+<div id="mapPicker"><div id="pickMap"></div><p class="map-caption" id="mapCaption">Haritada avlak noktasına dokun. Seçtiğin noktayı kendi meraların arasına kaydedebilirsin.</p><div class="map-actions"><button class="secondary" type="button" id="saveMeraBtn" disabled>⭐ Seçili noktayı mera olarak kaydet</button><select id="savedMeras" aria-label="Kayıtlı meralar"><option value="">Kayıtlı meralarım</option></select></div></div></div>
 <div class="field"><label for="fish">Hedef balık</label><select id="fish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Minekop</option></select></div>
 <div class="field"><label for="time">Av saati</label><select id="time"><option value="dawn">Gün doğumu</option><option value="day">Gündüz</option><option value="dusk">Gün batımı</option><option value="night">Gece</option></select></div>
 <div class="field condition-field"><label for="wind">Rüzgâr (km/sa)</label><input id="wind" type="number" min="0" max="150" value="10" inputmode="decimal"></div>
@@ -512,8 +512,25 @@ function initMap(){
   return true;
  }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
+const meraStorageKey='rastgeleProMerasV1';
+function getSavedMeras(){try{return JSON.parse(localStorage.getItem(meraStorageKey)||'[]')}catch(e){return[]}}
+function renderSavedMeras(){
+ const select=$('savedMeras');if(!select)return;
+ const rows=getSavedMeras();select.innerHTML='<option value="">Kayıtlı meralarım</option>'+rows.map((m,i)=>'<option value="'+i+'">'+escapeHtml(m.name)+'</option>').join('');
+}
+function saveSelectedMera(){
+ if(!selectedCoords){$('mapCaption').textContent='Önce haritadan bir nokta seç.';return}
+ const name=prompt('Meraya bir isim ver (ör. Yıldızlı Mendireği):');if(!name||!name.trim())return;
+ const rows=getSavedMeras();const clean=name.trim().slice(0,60);
+ const existing=rows.findIndex(m=>m.name.toLocaleLowerCase('tr')===clean.toLocaleLowerCase('tr'));
+ const item={name:clean,lat:selectedCoords.lat,lon:selectedCoords.lon};
+ if(existing>=0)rows[existing]=item;else rows.push(item);
+ try{localStorage.setItem(meraStorageKey,JSON.stringify(rows));renderSavedMeras();$('savedMeras').value=String(existing>=0?existing:rows.length-1);$('mapCaption').textContent='"'+clean+'" merası bu cihazda kaydedildi.'}
+ catch(e){$('mapCaption').textContent='Mera kaydedilemedi. Cihaz depolama alanını kontrol et.'}
+}
 function setMapPoint(lat,lon){
  selectedCoords={lat,lon};
+ const saveBtn=$('saveMeraBtn');if(saveBtn)saveBtn.disabled=false;
  if(mapMarker)map.removeLayer(mapMarker);
  mapMarker=L.marker([lat,lon]).addTo(map);
  $('location').value='Harita noktası';
@@ -521,6 +538,15 @@ function setMapPoint(lat,lon){
  fetchLive();
 }
 // Panel açılışı doğrudan düğmenin onclick davranışında; burada çift dinleyici yok.
+$('saveMeraBtn')?.addEventListener('click',saveSelectedMera);
+$('savedMeras')?.addEventListener('change',e=>{
+ const rows=getSavedMeras(),m=rows[Number(e.target.value)];
+ if(!m)return;
+ const picker=$('mapPicker');picker.classList.add('open');
+ if(window.rastgeleInitMap)window.rastgeleInitMap();
+ setTimeout(()=>{if(map){map.setView([m.lat,m.lon],14);setMapPoint(m.lat,m.lon)}},350);
+});
+renderSavedMeras();
 form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
 
 $('saveFieldLog').addEventListener('click',saveFieldLog);
