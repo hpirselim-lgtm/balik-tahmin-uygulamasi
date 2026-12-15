@@ -159,7 +159,7 @@ function fishingSuitability(fish,c){
  const factors=[{v:windScore,w:.24},{v:waveScore,w:.24},{v:lightScore,w:.14},{v:currentScore,w:.10},{v:waterScore,w:.08},{v:rainScore,w:.08},{v:baitScore,w:.06},{v:pressureScore,w:.06}].filter(x=>x.v!==null);
  const totalWeight=factors.reduce((s,x)=>s+x.w,0);
  const raw=factors.reduce((s,x)=>s+x.v*x.w,0)/totalWeight;
- // Yüzde, yakalama ihtimali değil koşul uyum endeksidir. Eksik yerel veriler nedeniyle 85 üzerinde gösterilmez.
+ // 0-100 ölçekli koşul uyum endeksi; bu değer yakalama olasılığı değildir.
  const score=Math.max(0,Math.min(100,Math.round(raw)));
  const known=Number(windScore!==null)+Number(waveScore!==null)+Number(rainScore!==null);
  const confidence=known>=3?'Orta':known===2?'Düşük':'Çok düşük';
