@@ -108,6 +108,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 (function(){
 const $=id=>document.getElementById(id);
 const form=$('forecastForm');
+window.addEventListener('error',e=>{const status=$('liveStatus');if(status)status.textContent='Uygulama hatası: '+(e.message||'Beklenmeyen JavaScript hatası')+'. Sayfayı yenileyip tekrar dene.';});
 const historyKey='rastgeleProHistoryV1';
 let selectedCoords=null,map=null,mapMarker=null;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
@@ -305,7 +306,7 @@ $('useGps').addEventListener('click',()=>{
   $('liveStatus').textContent='Konum seçildi. Şimdi canlı hava ve deniz verisini getir.';
  },err=>{$('liveStatus').textContent='Konum alınamadı. Tarayıcıdan konum izni ver veya haritadan elle seç.'},{enableHighAccuracy:true,timeout:12000});
 });
-form.addEventListener('submit',e=>{e.preventDefault();calculate()});
+form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
 $('fetchLive').addEventListener('click',fetchLive);
 $('clearHistory').addEventListener('click',()=>{if(confirm('Tüm av kayıtları silinsin mi?')){localStorage.removeItem(historyKey);renderHistory()}});
 renderHistory();
