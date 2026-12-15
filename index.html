@@ -95,7 +95,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <section class="card activity-card bottom" id="activitySection">
 <h3>📊 Saatlik Balık Aktivitesi</h3>
 <p class="activity-sub">Haftalık tahmin bölümünden bir gün seç. O günün 24 saatlik grafiği ve ayrıntıları burada görünsün.</p>
-<div class="legend"><span><i class="dot" style="background:#34d399"></i> Yüksek aktivite (80–100)</span><span><i class="dot" style="background:#22d3ee"></i> Orta aktivite (45–79)</span><span><i class="dot" style="background:#0284c7"></i> Düşük aktivite (0–44)</span></div>
+<div class="legend"><span><i class="dot" style="background:#34d399"></i> Yüksek (80–100)</span><span><i class="dot" style="background:#22d3ee"></i> İyi (65–79)</span><span><i class="dot" style="background:#0284c7"></i> Orta (45–64)</span><span><i class="dot" style="background:#64748b"></i> Düşük (0–44)</span></div>
 <div class="activity-chart" id="activityChart"><p class="empty">Saatlik verileri yüklediğinde aktivite grafiği burada oluşacak.</p></div>
 <div class="activity-labels" id="activityLabels"></div>
 <div class="activity-detail" id="activityDetail"><strong>Bilimsel aktivite modeli ayrıntıları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
@@ -399,8 +399,8 @@ function renderHourly(weather,marine,solunarByDay={}){
  });
  const groups={};allEntries.forEach(e=>(groups[e.dayKey]??=[]).push(e));
  const dayKeys=Object.keys(groups);let activeDay=dayKeys[0];
- const color=s=>s>=80?'#34d399':s>=45?'#22d3ee':'#0284c7';
- const activityLevel=s=>s==null?'Veri yok':s>=80?'Yüksek aktivite':s>=45?'Orta aktivite':'Düşük aktivite';
+ const color=s=>s>=80?'#34d399':s>=65?'#22d3ee':s>=45?'#0284c7':'#64748b';
+ const activityLevel=s=>s==null?'Veri yok':s>=80?'Yüksek':s>=65?'İyi':s>=45?'Orta':'Düşük';
  function selectDay(dayKey){
   activeDay=dayKey;
   const entries=groups[dayKey]||[];
