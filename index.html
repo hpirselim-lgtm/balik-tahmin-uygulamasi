@@ -304,8 +304,8 @@ function renderHourly(weather,marine){
   const entries=groups[dayKey]||[];
   const date=new Date(dayKey+'T12:00:00');
   const title=date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});
-  $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik gözlem / saat katsayısı henüz yok';
-  $('activityChart').innerHTML=entries.map((e,i)=>'<button type="button" class="activity-hour'+(i===0?' selected':'')+'" data-hour-index="'+i+'" aria-label="'+e.timeLabel+' saatinde bilimsel saat katsayısı yok"><span class="activity-bar" style="height:0%;background:#64748b"></span></button>').join('');
+  $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik deneysel ortak endeks v0.1';
+  $('activityChart').innerHTML=entries.map((e,i)=>'<button type="button" class="activity-hour'+(i===0?' selected':'')+'" data-hour-index="'+i+'" aria-label="'+e.timeLabel+' saatinde deneysel endeks '+(e.score===null?'hesaplanamadı':e.score)+'"><span class="activity-bar" style="height:'+(e.score===null?0:e.score)+'%;background:'+color(e.score===null?0:e.score)+'"></span></button>').join('');
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
