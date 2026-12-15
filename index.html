@@ -90,7 +90,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <section class="card activity-card bottom" id="activitySection">
 <h3>📊 Günlük Balık Aktivite Grafiği</h3>
 <p class="activity-sub">Haftalık tahmin bölümünden bir gün seç. O günün 24 saatlik grafiği ve ayrıntıları burada görünsün.</p>
-<div class="legend"><span><i class="dot" style="background:#34d399"></i> Çok elverişli (85–100)</span><span><i class="dot" style="background:#22d3ee"></i> Elverişli (70–84)</span><span><i class="dot" style="background:#0284c7"></i> Orta (50–69) · Zayıf (30–49) · Elverişsiz (5–29)</span></div>
+<div class="legend"><span><i class="dot" style="background:#34d399"></i> Çok elverişli (75–100)</span><span><i class="dot" style="background:#22d3ee"></i> Elverişli (60–74)</span><span><i class="dot" style="background:#0284c7"></i> Orta (45–59) · Zayıf (25–44) · Elverişsiz (0–24)</span></div>
 <div class="activity-chart" id="activityChart"><p class="empty">Saatlik verileri yüklediğinde aktivite grafiği burada oluşacak.</p></div>
 <div class="activity-labels" id="activityLabels"></div>
 <div class="activity-detail" id="activityDetail"><strong>Av saati detayları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
@@ -133,36 +133,37 @@ function fishingSuitability(fish,c){
  function rangeScore(v,r){
   if(v==null||!Number.isFinite(Number(v)))return null;
   v=Number(v);const [lo,hi,hard]=r;
-  if(v>=lo&&v<=hi)return 76;
-  if(v>hard)return 8;
+  if(v>=lo&&v<=hi)return 66;
+  if(v>hard)return 12;
   const distance=v<lo?lo-v:v-hi;
   const span=v<lo?Math.max(1,lo):Math.max(1,hard-hi);
-  return Math.max(12,Math.round(76-52*Math.min(1,distance/span)));
+  return Math.max(16,Math.round(66-46*Math.min(1,distance/span)));
  }
  const windScore=rangeScore(c.wind,p.wind),waveScore=rangeScore(c.wave,p.wave);
  const hour=Number(c.hour??12);
  let lightScore=48;
- if(c.timeBand==='dawn'||c.timeBand==='dusk')lightScore=68*p.twilight;
- else if(c.timeBand==='night')lightScore=61*p.night;
+ if(c.timeBand==='dawn'||c.timeBand==='dusk')lightScore=62*p.twilight;
+ else if(c.timeBand==='night')lightScore=56*p.night;
  else if(c.timeBand==='day')lightScore=46;
  else if(c.sunrise&&c.sunset){
   const mins=hour*60+Number(c.minute||0),rise=new Date(c.sunrise).getHours()*60+new Date(c.sunrise).getMinutes(),set=new Date(c.sunset).getHours()*60+new Date(c.sunset).getMinutes();
   const near=Math.min(Math.abs(mins-rise),Math.abs(mins-set));
-  lightScore=near<=90?68*p.twilight:(hour<5||hour>=22?56*p.night:45);
+  lightScore=near<=90?62*p.twilight:(hour<5||hour>=22?52*p.night:43);
  }
- const currentScore=({light:52,medium:65,strong:18,none:38})[c.current]??45;
- const waterScore=({clear:45,mixed:62,murky:28})[c.water]??42;
- const rainScore=c.rain==null?null:(c.rain>=85?18:c.rain>=60?32:c.rain>=30?48:58);
+ const currentScore=({light:45,medium:58,strong:18,none:35})[c.current]??42;
+ const waterScore=({clear:42,mixed:54,murky:25})[c.water]??40;
+ const rainScore=c.rain==null?null:(c.rain>=85?15:c.rain>=60?28:c.rain>=30?42:52);
  const baitFit={levrek:['fish','artificial','worm'],cipura:['sulunez','shrimp','worm'],istavrit:['worm','shrimp','bread'],eskina:['shrimp','worm','fish'],mezgit:['worm','shrimp'],palamut:['artificial','fish'],kötek:['sulunez','worm','shrimp']};
- const baitScore=c.bait?(baitFit[fish]||[]).includes(c.bait)?62:42:null;
- const factors=[{v:windScore,w:.25},{v:waveScore,w:.25},{v:lightScore,w:.15},{v:currentScore,w:.12},{v:waterScore,w:.10},{v:rainScore,w:.07},{v:baitScore,w:.06}].filter(x=>x.v!==null);
+ const baitScore=c.bait?(baitFit[fish]||[]).includes(c.bait)?56:44:null;
+ const pressureScore=c.pressureTrend==null?null:({falling:53,stable:50,rising:47})[c.pressureTrend]??50;
+ const factors=[{v:windScore,w:.24},{v:waveScore,w:.24},{v:lightScore,w:.14},{v:currentScore,w:.10},{v:waterScore,w:.08},{v:rainScore,w:.08},{v:baitScore,w:.06},{v:pressureScore,w:.06}].filter(x=>x.v!==null);
  const totalWeight=factors.reduce((s,x)=>s+x.w,0);
  const raw=factors.reduce((s,x)=>s+x.v*x.w,0)/totalWeight;
  // Yüzde, yakalama ihtimali değil koşul uyum endeksidir. Eksik yerel veriler nedeniyle 85 üzerinde gösterilmez.
- const score=Math.max(5,Math.min(100,Math.round(raw*1.32)));
+ const score=Math.max(0,Math.min(100,Math.round(raw)));
  const known=Number(windScore!==null)+Number(waveScore!==null)+Number(rainScore!==null);
  const confidence=known>=3?'Orta':known===2?'Düşük':'Çok düşük';
- return {score,confidence,windScore,waveScore,lightScore,currentScore,waterScore,rainScore,baitScore};
+ return {score,confidence,windScore,waveScore,lightScore,currentScore,waterScore,rainScore,baitScore,pressureScore};
 }
 
 function renderHourly(weather,marine){
@@ -174,13 +175,14 @@ function renderHourly(weather,marine){
  const profile={levrek:{wind:[5,25],wave:[.3,1.5],night:true},cipura:{wind:[0,18],wave:[.1,.8],night:false},istavrit:{wind:[0,18],wave:[0,.8],night:false},eskina:{wind:[0,16],wave:[.1,.9],night:true},mezgit:{wind:[0,20],wave:[0,1],night:false},palamut:{wind:[0,22],wave:[.2,1.2],night:false},kötek:{wind:[0,18],wave:[0,.8],night:false}}[fish];
  const allEntries=wh.time.slice(start,start+168).map((t,j)=>{
   const i=start+j,dt=new Date(t),hour=Number(t.slice(11,13)),wind=wh.wind_speed_10m?.[i],pressure=wh.pressure_msl?.[i],rain=wh.precipitation_probability?.[i],wave=marineMap[t],cloud=wh.cloud_cover?.[i];
-  const scored=fishingSuitability(fish,{wind,wave,rain,hour,minute:0,current:$('current').value,water:$('water').value,bait:$('bait').value});
+  const pressureTrend=wh.pressure_msl&&i>=3?(wh.pressure_msl[i]-wh.pressure_msl[i-3]>1?'rising':wh.pressure_msl[i]-wh.pressure_msl[i-3]<-1?'falling':'stable'):null;
+  const scored=fishingSuitability(fish,{wind,wave,rain,hour,minute:0,current:$('current').value,water:$('water').value,bait:$('bait').value,pressureTrend});
   const score=scored.score;
   return {t,dt,hour,wind,wave,pressure,rain,score,dayKey:t.slice(0,10),timeLabel:t.slice(11,16)};
  });
  const groups={};allEntries.forEach(e=>(groups[e.dayKey]??=[]).push(e));
  const dayKeys=Object.keys(groups);let activeDay=dayKeys[0];
- const color=s=>s>=85?'#34d399':s>=70?'#22d3ee':s>=50?'#0284c7':'#64748b';
+ const color=s=>s>=75?'#34d399':s>=60?'#22d3ee':s>=45?'#0284c7':'#64748b';
  function selectDay(dayKey){
   activeDay=dayKey;
   const entries=groups[dayKey]||[];
@@ -191,7 +193,7 @@ function renderHourly(weather,marine){
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
-   const level=e.score>=85?'Çok elverişli':e.score>=70?'Elverişli':e.score>=50?'Orta koşullar':e.score>=30?'Zayıf koşullar':'Elverişsiz koşullar';
+   const level=e.score>=75?'Çok elverişli':e.score>=60?'Elverişli':e.score>=45?'Orta koşullar':e.score>=25?'Zayıf koşullar':'Elverişsiz koşullar';
    $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p>';
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
@@ -242,6 +244,7 @@ async function fetchLive(options={}){
   const pressure=Number.isFinite(current.pressure_msl)?current.pressure_msl:(wi>=0?weather.hourly.pressure_msl[wi]:null);
   let wave=marine&&marine.current&&Number.isFinite(marine.current.wave_height)?marine.current.wave_height:(mi>=0?marine.hourly.wave_height[mi]:null);
   if(wind!==null)$('wind').value=Math.round(wind);else $('wind').value='';
+  if(wi>=3&&weather.hourly.pressure_msl){const delta=weather.hourly.pressure_msl[wi]-weather.hourly.pressure_msl[wi-3];$('trend').value=delta>1?'rising':delta< -1?'falling':'stable';}
   if(pressure!==null)$('pressure').value=Math.round(pressure);else $('pressure').value='';
   if(wave!==null)$('wave').value=Number(wave).toFixed(1);else $('wave').value='';
   const code=current.weather_code;
@@ -265,7 +268,7 @@ async function calculate(){
  if((wind!==null&&(!Number.isFinite(wind)||wind<0))||(wave!==null&&(!Number.isFinite(wave)||wave<0))||(pressure!==null&&(!Number.isFinite(pressure)||pressure<900||pressure>1100))||wind===null){alert('Lütfen rüzgâr, dalga ve basınç değerlerini kontrol et.');return}
  const tips=[];
  const timeBand=time;
- const scored=fishingSuitability(fish,{wind,wave,rain:null,hour:({dawn:6,day:13,dusk:19,night:22})[timeBand],timeBand,current,water,bait});
+ const scored=fishingSuitability(fish,{wind,wave,rain:null,hour:({dawn:6,day:13,dusk:19,night:22})[timeBand],timeBand,current,water,bait,pressure,pressureTrend:trend});
  let score=scored.score;
  if(wind!==null&&wind>30)tips.push('Rüzgâr kuvvetli; kıyı ve mendirekte güvenliği önceliklendir.');
  if(wave!==null&&wave>1.5)tips.push('Dalga yüksekliği artmış. Kayalık ve mendirekte avlanmak riskli olabilir.');
@@ -274,7 +277,7 @@ async function calculate(){
  if(scored.confidence==='Düşük'||scored.confidence==='Çok düşük')tips.push('Veri güveni sınırlı: su sıcaklığı, gelgit/akıntı yönü, derinlik ve yerel av kayıtları henüz modele dahil değil.');
  if(!tips.length)tips.push('Koşul uyumu orta düzeyde. Avlakta su hareketini ve yem balığı varlığını gözlemle.');
 
- const label=score>=85?'Çok elverişli':score>=70?'Elverişli':score>=50?'Orta koşullar':score>=30?'Zayıf koşullar':'Elverişsiz koşullar';
+ const label=score>=75?'Çok elverişli':score>=60?'Elverişli':score>=45?'Orta koşullar':score>=25?'Zayıf koşullar':'Elverişsiz koşullar';
  $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Veri güveni: '+scored.confidence;$('meterFill').style.width=score+'%';
  $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde çevresel koşul uyumu '+score+'/100. Bu, yakalama olasılığı değildir.';
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
