@@ -25,7 +25,7 @@ input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #22d3ee20
 .hint{font-size:.72rem;color:var(--muted)}
 button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:750;cursor:pointer}
 .primary{width:100%;margin-top:16px;background:linear-gradient(135deg,var(--cyan),var(--green));color:#04131b}
-.secondary{background:#18344e;color:var(--txt);border:1px solid var(--line);padding:9px 12px;font-size:.82rem}
+.secondary{background:#18344e;color:var(--txt);border:1px solid var(--line);padding:9px 12px;font-size:.82rem}.live-button{width:100%;margin-top:9px;background:#0b2b3d;color:#b9f4fb;border:1px solid #22d3ee66}.live-status{margin-top:9px;color:var(--muted);font-size:.78rem;min-height:1.2em}
 .result{position:sticky;top:12px;text-align:center}
 .result .eyebrow{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.09em}
 .score{font-size:4rem;line-height:1.1;font-weight:850;letter-spacing:-.06em;margin:9px 0 4px}
@@ -70,6 +70,8 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="field full"><label for="bait">Kullanacağın yem</label><select id="bait"><option value="worm">Kurt / boru kurdu</option><option value="sulunez">Sülünez</option><option value="shrimp">Karides</option><option value="fish">Balık parçası</option><option value="artificial">Sahte yem</option><option value="bread">Ekmek / hamur</option></select></div>
 </div>
 <button class="primary" type="submit">🎯 AV TAHMİNİNİ HESAPLA</button>
+<button class="live-button" id="fetchLive" type="button">🌦️ Canlı hava ve deniz verisini getir</button>
+<p class="live-status" id="liveStatus" role="status">Konum adını girip canlı verileri yükleyebilirsin.</p>
 </form>
 </section>
 <aside class="card result" aria-live="polite">
@@ -101,6 +103,42 @@ function renderHistory(){
  host.innerHTML=items.slice(0,6).map(x=>'<div class="history-item"><div><strong>'+escapeHtml(x.fish)+' · '+escapeHtml(x.location)+'</strong><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.conditions)+'</small></div><strong>%'+x.score+'</strong></div>').join('');
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function fetchLive(){
+ const place=$('location').value.trim();
+ if(!place){$('liveStatus').textContent='Önce avlak veya şehir adı yaz.';return}
+ const button=$('fetchLive');button.disabled=true;button.textContent='⏳ Veriler alınıyor…';$('liveStatus').textContent=place+' için konum ve deniz verisi aranıyor.';
+ try{
+  const geoUrl='https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(place)+'&count=1&language=tr&format=json';
+  const geoRes=await fetch(geoUrl);if(!geoRes.ok)throw new Error('Konum servisine ulaşılamadı.');
+  const geo=await geoRes.json();if(!geo.results||!geo.results.length)throw new Error('Konum bulunamadı. İl veya ilçe adıyla tekrar dene.');
+  const loc=geo.results[0],lat=loc.latitude,lon=loc.longitude;
+  const weatherUrl='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=wind_speed_10m,pressure_msl,cloud_cover,precipitation,weather_code&hourly=wind_speed_10m,pressure_msl,cloud_cover,precipitation_probability&forecast_days=2&timezone=auto&wind_speed_unit=kmh';
+  const marineUrl='https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lon+'&current=wave_height&hourly=wave_height&forecast_days=2&timezone=auto&length_unit=metric';
+  const responses=await Promise.all([fetch(weatherUrl),fetch(marineUrl)]);
+  if(!responses[0].ok)throw new Error('Hava durumu verisi alınamadı.');
+  const weather=await responses[0].json();
+  let marine=null;if(responses[1].ok){marine=await responses[1].json()}
+  const now=Date.now();
+  function nearest(hourly){if(!hourly||!hourly.time||!hourly.time.length)return -1;let best=0,delta=Infinity;hourly.time.forEach((t,i)=>{const d=Math.abs(new Date(t).getTime()-now);if(d<delta){delta=d;best=i}});return best}
+  const wi=nearest(weather.hourly),mi=marine?nearest(marine.hourly):-1;
+  const current=weather.current||{};
+  const wind=Number.isFinite(current.wind_speed_10m)?current.wind_speed_10m:(wi>=0?weather.hourly.wind_speed_10m[wi]:null);
+  const pressure=Number.isFinite(current.pressure_msl)?current.pressure_msl:(wi>=0?weather.hourly.pressure_msl[wi]:null);
+  let wave=marine&&marine.current&&Number.isFinite(marine.current.wave_height)?marine.current.wave_height:(mi>=0?marine.hourly.wave_height[mi]:null);
+  if(wind!==null)$('wind').value=Math.round(wind);
+  if(pressure!==null)$('pressure').value=Math.round(pressure);
+  if(wave!==null)$('wave').value=Number(wave).toFixed(1);
+  const code=current.weather_code;
+  if(code===95||code===96||code===99)$('sky').value='storm';
+  else if(code>=51&&code<=82)$('sky').value='rain';
+  else if((current.cloud_cover??50)>=45)$('sky').value='cloudy';
+  else $('sky').value='clear';
+  const stamp=current.time?new Date(current.time).toLocaleString('tr-TR'):'en yakın tahmin saati';
+  const missing=wave===null?' Deniz dalgası verisi bu nokta için bulunamadı; dalga değerini elle gir.':' Dalga yüksekliği de güncellendi.';
+  $('liveStatus').textContent='✓ '+(loc.name||place)+(loc.admin1?', '+loc.admin1:'')+' · Güncelleme: '+stamp+'. Rüzgâr '+(wind===null?'—':Math.round(wind)+' km/sa')+', basınç '+(pressure===null?'—':Math.round(pressure)+' hPa')+'.'+missing+' Şimdi tahmini hesapla.';
+ }catch(err){$('liveStatus').textContent='Veri alınamadı: '+(err.message||'Bağlantını kontrol et.')}
+ finally{button.disabled=false;button.textContent='🌦️ Canlı hava ve deniz verisini getir'}
+}
 function calculate(){
  const fish=$('fish').value,time=$('time').value,wind=Number($('wind').value),wave=Number($('wave').value),pressure=Number($('pressure').value),trend=$('trend').value,sky=$('sky').value,water=$('water').value,current=$('current').value,bait=$('bait').value;
  if(!Number.isFinite(wind)||!Number.isFinite(wave)||!Number.isFinite(pressure)||wind<0||wave<0||pressure<900||pressure>1100){alert('Lütfen rüzgâr, dalga ve basınç değerlerini kontrol et.');return}
@@ -128,6 +166,7 @@ function calculate(){
  renderHistory();
 }
 form.addEventListener('submit',e=>{e.preventDefault();calculate()});
+$('fetchLive').addEventListener('click',fetchLive);
 $('clearHistory').addEventListener('click',()=>{if(confirm('Tüm av kayıtları silinsin mi?')){localStorage.removeItem(historyKey);renderHistory()}});
 renderHistory();
 })();
