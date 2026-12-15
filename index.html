@@ -1,82 +1,136 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rastgele PRO — Balık Tutma Tahmin Uygulaması</title>
-  <style>
-    :root {
-      --bg: #07131f;
-      --bg-2: #0d2136;
-      --card: rgba(15, 35, 56, 0.86);
-      --card-hover: rgba(21, 48, 76, 0.95);
-      --border: rgba(125, 211, 252, 0.16);
-      --text: #f1f7fc;
-      --muted: #93b2cc;
-      --accent: #22d3ee;
-      --accent-2: #34d399;
-      --warn: #fbbf24;
-      --danger: #f87171;
-      --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-      --radius: 18px;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(34, 211, 238, 0.14), transparent 36%),
-        radial-gradient(circle at 85% 15%, rgba(52, 211, 153, 0.12), transparent 34%),
-        linear-gradient(180deg, var(--bg) 0%, #050d16 100%);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-      padding-bottom: 48px;
-    }
-
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 20px 16px;
-    }
-
-    header.topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 22px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(12px);
-      margin-bottom: 20px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .brand-badge {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      display: grid;
-      place-items: center;
-      font-size: 24px;
-      color: #041019;
-      font-weight: 800;
-      box-shadow: 0 8px 24px rgba(34, 211, 238, 0.28);
-    }
-
-    .brand h
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07131f">
+<meta name="description" content="Balık avı koşullarını değerlendir, av planını oluştur ve sonuçlarını kaydet.">
+<title>Rastgele PRO — Balık Avı Tahmin</title>
+<style>
+:root{--bg:#07131f;--panel:#10243a;--panel2:#142d46;--line:rgba(125,211,252,.18);--txt:#f1f7fc;--muted:#9bb5ca;--cyan:#22d3ee;--green:#34d399;--yellow:#fbbf24;--red:#fb7185;--radius:18px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt);background:radial-gradient(circle at 10% 0%,rgba(34,211,238,.13),transparent 34%),radial-gradient(circle at 95% 8%,rgba(52,211,153,.1),transparent 30%),linear-gradient(180deg,#07131f,#040b13);min-height:100vh;line-height:1.5;padding-bottom:36px}
+.container{width:min(100% - 28px,980px);margin:auto;padding:18px 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;background:rgba(15,35,56,.88);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;box-shadow:0 16px 38px #0005}
+.brand{display:flex;align-items:center;gap:12px}.brand-badge{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--cyan),var(--green));display:grid;place-items:center;font-size:25px;color:#041019}.brand h1{font-size:clamp(1.05rem,3vw,1.4rem);letter-spacing:-.03em}.brand p{font-size:.8rem;color:var(--muted)}
+.pill{font-size:.72rem;color:#9eeaf4;border:1px solid #22d3ee55;padding:6px 10px;border-radius:99px;white-space:nowrap}
+.intro{padding:8px 3px 18px}.intro h2{font-size:1.55rem;margin-bottom:5px}.intro p{color:var(--muted);font-size:.94rem}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+.card{background:rgba(15,35,56,.88);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 12px 30px #0003}
+.card h3{font-size:1.05rem;margin-bottom:14px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}
+label{font-size:.82rem;color:#c4d7e7;font-weight:650}
+input,select{width:100%;min-height:46px;border:1px solid #31506b;background:#091a2a;color:var(--txt);border-radius:11px;padding:10px 12px;font:inherit;font-size:.93rem;outline:none}
+input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #22d3ee20}
+.hint{font-size:.72rem;color:var(--muted)}
+button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:750;cursor:pointer}
+.primary{width:100%;margin-top:16px;background:linear-gradient(135deg,var(--cyan),var(--green));color:#04131b}
+.secondary{background:#18344e;color:var(--txt);border:1px solid var(--line);padding:9px 12px;font-size:.82rem}
+.result{position:sticky;top:12px;text-align:center}
+.result .eyebrow{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.09em}
+.score{font-size:4rem;line-height:1.1;font-weight:850;letter-spacing:-.06em;margin:9px 0 4px}
+.score-label{font-size:1.05rem;font-weight:800;margin-bottom:13px}
+.meter{height:10px;background:#07131f;border-radius:99px;overflow:hidden;margin:0 0 16px}.meter span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--yellow),var(--green));transition:width .35s}
+.result p{color:var(--muted);font-size:.88rem}
+.advice{margin-top:15px;text-align:left;background:#091a2a;border:1px solid var(--line);border-radius:13px;padding:13px}
+.advice strong{display:block;margin-bottom:5px}.advice ul{padding-left:18px;color:#c1d4e3;font-size:.84rem}
+.notice{font-size:.74rem;color:var(--muted);margin-top:14px;text-align:left}
+.bottom{margin-top:16px}.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.history-list{display:grid;gap:9px}.history-item{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;background:#091a2a;border:1px solid var(--line);border-radius:12px;font-size:.84rem}.history-item small{display:block;color:var(--muted)}.empty{color:var(--muted);font-size:.86rem}
+footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.result{position:static}.fields{grid-template-columns:1fr 1fr}.container{width:min(100% - 20px,600px)}header{padding:13px}.pill{display:none}}
+@media(max-width:390px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.score{font-size:3.5rem}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <div class="brand"><div class="brand-badge">🎣</div><div><h1>RASTGELE PRO</h1><p>Balık avı koşul değerlendirme</p></div></div>
+  <span class="pill">KIYI AVI • PRO</span>
+</header>
+<section class="intro">
+  <h2>Bugün av var mı?</h2>
+  <p>Avlanacağın bölgenin koşullarını gir, tahmini av verimini ve takım önerilerini gör.</p>
+</section>
+<main class="grid">
+<section class="card">
+<h3>🌊 Av koşullarını gir</h3>
+<form id="forecastForm">
+<div class="fields">
+<div class="field full"><label for="location">Avlak / bölge</label><input id="location" placeholder="Örn. Trabzon, Yalıncak" value="Trabzon"></div>
+<div class="field"><label for="fish">Hedef balık</label><select id="fish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Kötek</option></select></div>
+<div class="field"><label for="time">Av saati</label><select id="time"><option value="dawn">Gün doğumu</option><option value="day">Gündüz</option><option value="dusk">Gün batımı</option><option value="night">Gece</option></select></div>
+<div class="field"><label for="wind">Rüzgâr (km/sa)</label><input id="wind" type="number" min="0" max="150" value="10" inputmode="decimal"></div>
+<div class="field"><label for="wave">Dalga (metre)</label><input id="wave" type="number" min="0" max="10" step=".1" value="0.4" inputmode="decimal"></div>
+<div class="field"><label for="pressure">Basınç (hPa)</label><input id="pressure" type="number" min="900" max="1100" value="1013" inputmode="decimal"></div>
+<div class="field"><label for="trend">Basınç değişimi</label><select id="trend"><option value="stable">Sabit</option><option value="rising">Yükseliyor</option><option value="falling">Düşüyor</option></select></div>
+<div class="field"><label for="sky">Hava durumu</label><select id="sky"><option value="cloudy">Bulutlu</option><option value="clear">Açık / güneşli</option><option value="rain">Yağışlı</option><option value="storm">Fırtınalı</option></select></div>
+<div class="field"><label for="water">Su berraklığı</label><select id="water"><option value="clear">Berrak</option><option value="mixed">Hafif bulanık</option><option value="murky">Çok bulanık</option></select></div>
+<div class="field"><label for="current">Akıntı</label><select id="current"><option value="light">Hafif</option><option value="medium">Orta</option><option value="strong">Kuvvetli</option><option value="none">Yok / çok az</option></select></div>
+<div class="field full"><label for="bait">Kullanacağın yem</label><select id="bait"><option value="worm">Kurt / boru kurdu</option><option value="sulunez">Sülünez</option><option value="shrimp">Karides</option><option value="fish">Balık parçası</option><option value="artificial">Sahte yem</option><option value="bread">Ekmek / hamur</option></select></div>
+</div>
+<button class="primary" type="submit">🎯 AV TAHMİNİNİ HESAPLA</button>
+</form>
+</section>
+<aside class="card result" aria-live="polite">
+<div class="eyebrow">Tahmini av verimi</div>
+<div class="score" id="score">—</div>
+<div class="score-label" id="scoreLabel">Koşulları hesapla</div>
+<div class="meter"><span id="meterFill"></span></div>
+<p id="summary">Bilgileri girdikten sonra tahmin ve öneriler burada görünecek.</p>
+<div class="advice"><strong>🎣 Av önerisi</strong><ul id="tips"><li>Koşulları girip hesaplama yap.</li></ul></div>
+<div class="notice">Bu sonuç, girdiğin bilgilere dayalı yaklaşık bir değerlendirmedir; canlı meteoroloji, deniz şamandırası veya garanti edilmiş balık tahmini değildir.</div>
+</aside>
+</main>
+<section class="card bottom">
+<div class="history-head"><h3>📒 Son av kayıtların</h3><button class="secondary" id="clearHistory" type="button">Kayıtları temizle</button></div>
+<div class="history-list" id="history"><p class="empty">Henüz kayıt yok. İlk tahminini hesapladığında burada görünecek.</p></div>
+</section>
+<footer>Rastgele PRO • Balıkçının av planlama yardımcısı</footer>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const form=$('forecastForm');
+const historyKey='rastgeleProHistoryV1';
+const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
+function readHistory(){try{return JSON.parse(localStorage.getItem(historyKey)||'[]')}catch(e){return[]}}
+function renderHistory(){
+ const items=readHistory();const host=$('history');
+ if(!items.length){host.innerHTML='<p class="empty">Henüz kayıt yok. İlk tahminini hesapladığında burada görünecek.</p>';return}
+ host.innerHTML=items.slice(0,6).map(x=>'<div class="history-item"><div><strong>'+escapeHtml(x.fish)+' · '+escapeHtml(x.location)+'</strong><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.conditions)+'</small></div><strong>%'+x.score+'</strong></div>').join('');
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function calculate(){
+ const fish=$('fish').value,time=$('time').value,wind=Number($('wind').value),wave=Number($('wave').value),pressure=Number($('pressure').value),trend=$('trend').value,sky=$('sky').value,water=$('water').value,current=$('current').value,bait=$('bait').value;
+ if(!Number.isFinite(wind)||!Number.isFinite(wave)||!Number.isFinite(pressure)||wind<0||wave<0||pressure<900||pressure>1100){alert('Lütfen rüzgâr, dalga ve basınç değerlerini kontrol et.');return}
+ let score=50;const tips=[];
+ const shoreFav={levrek:{wind:[5,25],wave:[.3,1.5]},cipura:{wind:[0,18],wave:[.1,.8]},istavrit:{wind:[0,18],wave:[0,.8]},eskina:{wind:[0,16],wave:[.1,.9]},mezgit:{wind:[0,20],wave:[0,1]},palamut:{wind:[0,22],wave:[.2,1.2]},kötek:{wind:[0,18],wave:[0,.8]}}[fish];
+ if(wind>=shoreFav.wind[0]&&wind<=shoreFav.wind[1]){score+=10;tips.push('Rüzgâr seviyesi seçilen balık için uygun aralıkta.')}else if(wind>35){score-=22;tips.push('Kuvvetli rüzgâr avı ve kıyı güvenliğini olumsuz etkileyebilir.')}else{score-=5;tips.push('Rüzgâr koşullarına göre atış yönünü ve takım ağırlığını ayarla.')}
+ if(wave>=shoreFav.wave[0]&&wave<=shoreFav.wave[1]){score+=10;tips.push('Dalga seviyesi kıyı avı için elverişli görünüyor.')}else if(wave>1.8){score-=18;tips.push('Dalga yüksek; mendirek ve kayalık alanlarda dikkatli ol.')}else{score-=4}
+ if(time==='dawn'||time==='dusk'){score+=12;tips.push('Gün doğumu / batımı birçok kıyı türü için verimli zaman olabilir.')}else if(time==='night'&&(fish==='levrek'||fish==='eskina')){score+=12;tips.push('Gece avı seçilen tür için değerlendirilebilir.')}else if(time==='day'){score-=3}
+ if(trend==='stable'){score+=2}else if(trend==='falling'){score+=5;tips.push('Basınç düşüşünü takip et; hızlı ve sert değişimler olumsuz olabilir.')}else{score-=2}
+ if(pressure>=1005&&pressure<=1025){score+=4}else{score-=5;tips.push('Basınç normal aralığın dışında; değişimi takip et.')}
+ if(sky==='cloudy'){score+=6;tips.push('Bulutlu hava ışığı yumuşatarak avı destekleyebilir.')}else if(sky==='storm'){score-=25;tips.push('Fırtınada avlanma; güvenli bir yere geç.')}else if(sky==='rain'){score+=2}
+ if(water==='mixed'){score+=5;tips.push('Hafif bulanık su bazı türlerde yemin fark edilmesini kolaylaştırabilir.')}else if(water==='murky'){score-=5}
+ if(current==='light'||current==='medium'){score+=5}else if(current==='strong'){score-=8;tips.push('Kuvvetli akıntıda kurşun ve takım seçimini yeniden değerlendir.')}
+ const baitFit={levrek:['fish','artificial','worm'],cipura:['sulunez','shrimp','worm'],istavrit:['worm','shrimp','bread'],eskina:['shrimp','worm','fish'],mezgit:['worm','shrimp'],palamut:['artificial','fish'],kötek:['sulunez','worm','shrimp']};
+ if(baitFit[fish].includes(bait)){score+=8;tips.push('Seçtiğin yem hedef tür için makul bir tercih.')}else{score-=3;tips.push('Hedef balığa uygun farklı bir yem denemeyi düşün.')}
+ score=Math.max(5,Math.min(95,Math.round(score)));
+ const label=score>=75?'Çok iyi koşullar':score>=60?'İyi koşullar':score>=45?'Orta koşullar':'Zayıf koşullar';
+ $('score').textContent='%'+score;$('scoreLabel').textContent=label;$('meterFill').style.width=score+'%';
+ $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde girilen koşullara göre tahmini av verimi '+score+'%.';
+ if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
+ if(sky==='storm')tips.unshift('GÜVENLİK: Fırtınada, yıldırımda veya tehlikeli dalgada avlanma.');
+ $('tips').innerHTML=tips.map(t=>'<li>'+escapeHtml(t)+'</li>').join('');
+ const item={fish:fishNames[fish],location:$('location').value.trim()||'Belirtilmedi',date:new Date().toLocaleString('tr-TR'),score,conditions:'Rüzgâr '+wind+' km/sa · Dalga '+wave+' m'};
+ const items=readHistory();items.unshift(item);try{localStorage.setItem(historyKey,JSON.stringify(items.slice(0,20)))}catch(e){}
+ renderHistory();
+}
+form.addEventListener('submit',e=>{e.preventDefault();calculate()});
+$('clearHistory').addEventListener('click',()=>{if(confirm('Tüm av kayıtları silinsin mi?')){localStorage.removeItem(historyKey);renderHistory()}});
+renderHistory();
+})();
+</script>
+</body>
+</html>
