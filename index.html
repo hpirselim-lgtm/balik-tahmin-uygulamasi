@@ -35,7 +35,7 @@ button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:75
 .advice{margin-top:15px;text-align:left;background:#091a2a;border:1px solid var(--line);border-radius:13px;padding:13px}
 .advice strong{display:block;margin-bottom:5px}.advice ul{padding-left:18px;color:#c1d4e3;font-size:.84rem}
 .notice{font-size:.74rem;color:var(--muted);margin-top:14px;text-align:left}
-.bottom{margin-top:16px}.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.hourly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.hour-card{background:#091a2a;border:1px solid var(--line);border-radius:12px;padding:11px}.hour-card strong{display:block;font-size:1rem;color:#b9f4fb;margin-bottom:5px}.hour-card span{display:block;color:#c5d8e7;font-size:.78rem}.hour-card small{display:block;color:var(--muted);font-size:.7rem;margin-top:5px}.hourly-note{color:var(--muted);font-size:.78rem;margin-top:10px}@media(max-width:520px){.hourly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.bottom{margin-top:16px}.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .history-list{display:grid;gap:9px}.history-item{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;background:#091a2a;border:1px solid var(--line);border-radius:12px;font-size:.84rem}.history-item small{display:block;color:var(--muted)}.empty{color:var(--muted);font-size:.86rem}
 footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}.result{position:static}.fields{grid-template-columns:1fr 1fr}.container{width:min(100% - 20px,600px)}header{padding:13px}.pill{display:none}}
@@ -84,6 +84,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="notice">Bu sonuç, girdiğin bilgilere dayalı yaklaşık bir değerlendirmedir; canlı meteoroloji, deniz şamandırası veya garanti edilmiş balık tahmini değildir.</div>
 </aside>
 </main>
+<section class="card bottom" id="hourlySection"><div class="history-head"><h3>🕒 Saat saat avlak tahmini</h3><span class="pill">24 SAAT</span></div><div class="hourly-grid" id="hourlyGrid"><p class="empty">Önce canlı hava ve deniz verilerini getir. Saatlik tahminler burada ayrı ayrı görünecek.</p></div><p class="hourly-note" id="hourlyNote">Saatler avlak konumunun yerel saatine göredir.</p></section>
 <section class="card bottom">
 <div class="history-head"><h3>📒 Son av kayıtların</h3><button class="secondary" id="clearHistory" type="button">Kayıtları temizle</button></div>
 <div class="history-list" id="history"><p class="empty">Henüz kayıt yok. İlk tahminini hesapladığında burada görünecek.</p></div>
@@ -103,6 +104,19 @@ function renderHistory(){
  host.innerHTML=items.slice(0,6).map(x=>'<div class="history-item"><div><strong>'+escapeHtml(x.fish)+' · '+escapeHtml(x.location)+'</strong><small>'+escapeHtml(x.date)+' · '+escapeHtml(x.conditions)+'</small></div><strong>%'+x.score+'</strong></div>').join('');
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderHourly(weather,marine){
+ const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
+ if(!wh||!wh.time||!wh.time.length){$('hourlyGrid').innerHTML='<p class="empty">Saatlik hava tahmini alınamadı.</p>';return}
+ const now=Date.now();let start=wh.time.findIndex(t=>new Date(t).getTime()>=now);if(start<0)start=0;
+ const marineMap={};if(mh&&mh.time)mh.time.forEach((t,i)=>{marineMap[t]=mh.wave_height?mh.wave_height[i]:null});
+ const rows=wh.time.slice(start,start+24).map((t,j)=>{
+  const i=start+j,dt=new Date(t),time=dt.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),day=dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'short'});
+  const wind=wh.wind_speed_10m&&wh.wind_speed_10m[i],pressure=wh.pressure_msl&&wh.pressure_msl[i],rain=wh.precipitation_probability&&wh.precipitation_probability[i],wave=marineMap[t];
+  return '<div class="hour-card"><strong>'+time+'</strong><small>'+day+'</small><span>💨 Rüzgâr: '+(wind==null?'—':Math.round(wind)+' km/sa')+'</span><span>🌊 Dalga: '+(wave==null?'—':Number(wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(pressure==null?'—':Math.round(pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(rain==null?'—':Math.round(rain)+'%')+'</span></div>';
+ }).join('');
+ $('hourlyGrid').innerHTML=rows||'<p class="empty">Saatlik tahmin bulunamadı.</p>';
+ $('hourlyNote').textContent='Önümüzdeki '+Math.min(24,wh.time.length-start)+' saat listeleniyor. Saatler avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
+}
 async function fetchLive(){
  const place=$('location').value.trim();
  if(!place){$('liveStatus').textContent='Önce avlak veya şehir adı yaz.';return}
@@ -121,6 +135,7 @@ async function fetchLive(){
   const now=Date.now();
   function nearest(hourly){if(!hourly||!hourly.time||!hourly.time.length)return -1;let best=0,delta=Infinity;hourly.time.forEach((t,i)=>{const d=Math.abs(new Date(t).getTime()-now);if(d<delta){delta=d;best=i}});return best}
   const wi=nearest(weather.hourly),mi=marine?nearest(marine.hourly):-1;
+  renderHourly(weather,marine);
   const current=weather.current||{};
   const wind=Number.isFinite(current.wind_speed_10m)?current.wind_speed_10m:(wi>=0?weather.hourly.wind_speed_10m[wi]:null);
   const pressure=Number.isFinite(current.pressure_msl)?current.pressure_msl:(wi>=0?weather.hourly.pressure_msl[wi]:null);
