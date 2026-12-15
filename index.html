@@ -78,13 +78,13 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 </form>
 </section>
 <aside class="card result" aria-live="polite">
-<div class="eyebrow">Tahmini koşul uyumu · Yaklaşık gösterge</div>
+<div class="eyebrow">Tahmini koşul uyumu · Temkinli koşul endeksi</div>
 <div class="score" id="score">—</div>
 <div class="score-label" id="scoreLabel">Koşulları hesapla</div>
 <div class="meter"><span id="meterFill"></span></div>
 <p id="summary">Bilgileri girdikten sonra tahmin ve öneriler burada görünecek.</p>
 <div class="advice"><strong>🎣 Av önerisi</strong><ul id="tips"><li>Koşulları girip hesaplama yap.</li></ul></div>
-<div class="notice">Bu puan çevresel koşulların hedef tür için yaklaşık uygunluğunu gösterir; yakalama olasılığı değildir. Su sıcaklığı, gelgit, derinlik ve yerel av kayıtları modele dahil değildir.</div>
+<div class="notice">Bu puan, sınırlı çevresel verilerle hesaplanan temkinli bir koşul endeksidir; yakalama olasılığı veya bilimsel olarak doğrulanmış başarı yüzdesi değildir. Eksik yerel av kayıtları, su sıcaklığı, gerçek akıntı ve derinlik nedeniyle puan 72 ile sınırlandırılır. Su sıcaklığı, gelgit, derinlik ve yerel av kayıtları modele dahil değildir.</div>
 </aside>
 </main>
 <section class="card activity-card bottom" id="activitySection">
@@ -121,47 +121,50 @@ function renderHistory(){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fishingSuitability(fish,c){
  const profiles={
-  levrek:{wind:[7,20,34],wave:[.3,1.2,2.2],twilight:1.0,night:.9},
-  cipura:{wind:[0,13,28],wave:[.1,.7,1.6],twilight:.8,night:.55},
-  istavrit:{wind:[0,15,28],wave:[0,.6,1.6],twilight:.9,night:.65},
-  eskina:{wind:[0,12,25],wave:[.1,.8,1.7],twilight:1.0,night:1.0},
-  mezgit:{wind:[0,14,28],wave:[0,.7,1.6],twilight:.7,night:.7},
-  palamut:{wind:[4,18,30],wave:[.2,1.0,1.9],twilight:1.0,night:.65},
-  kötek:{wind:[0,14,27],wave:[0,.8,1.7],twilight:.8,night:.7}
+  levrek:{wind:[6,18,30],wave:[.2,.9,1.8],twilight:1.0,night:.9},
+  cipura:{wind:[0,12,25],wave:[.1,.6,1.3],twilight:.8,night:.55},
+  istavrit:{wind:[0,13,25],wave:[0,.5,1.3],twilight:.9,night:.65},
+  eskina:{wind:[0,11,23],wave:[.1,.7,1.4],twilight:1.0,night:1.0},
+  mezgit:{wind:[0,13,25],wave:[0,.6,1.3],twilight:.7,night:.7},
+  palamut:{wind:[3,16,27],wave:[.2,.9,1.6],twilight:1.0,night:.65},
+  kötek:{wind:[0,13,24],wave:[0,.7,1.4],twilight:.8,night:.7}
  };
  const p=profiles[fish]||profiles.levrek;
  function rangeScore(v,r){
   if(v==null||!Number.isFinite(Number(v)))return null;
   v=Number(v);const [lo,hi,hard]=r;
-  if(v>=lo&&v<=hi)return 90;
+  if(v>=lo&&v<=hi)return 76;
   if(v>hard)return 8;
   const distance=v<lo?lo-v:v-hi;
   const span=v<lo?Math.max(1,lo):Math.max(1,hard-hi);
-  return Math.max(15,Math.round(90-65*Math.min(1,distance/span)));
+  return Math.max(12,Math.round(76-52*Math.min(1,distance/span)));
  }
  const windScore=rangeScore(c.wind,p.wind),waveScore=rangeScore(c.wave,p.wave);
  const hour=Number(c.hour??12);
- let lightScore=58;
- if(c.timeBand==='dawn'||c.timeBand==='dusk')lightScore=82*p.twilight;
- else if(c.timeBand==='night')lightScore=75*p.night;
- else if(c.timeBand==='day')lightScore=58;
+ let lightScore=48;
+ if(c.timeBand==='dawn'||c.timeBand==='dusk')lightScore=68*p.twilight;
+ else if(c.timeBand==='night')lightScore=61*p.night;
+ else if(c.timeBand==='day')lightScore=46;
  else if(c.sunrise&&c.sunset){
   const mins=hour*60+Number(c.minute||0),rise=new Date(c.sunrise).getHours()*60+new Date(c.sunrise).getMinutes(),set=new Date(c.sunset).getHours()*60+new Date(c.sunset).getMinutes();
   const near=Math.min(Math.abs(mins-rise),Math.abs(mins-set));
-  lightScore=near<=90?82*p.twilight:(hour<5||hour>=22?68*p.night:55);
+  lightScore=near<=90?68*p.twilight:(hour<5||hour>=22?56*p.night:45);
  }
- const currentScore=({light:78,medium:82,strong:32,none:52})[c.current]??60;
- const waterScore=({clear:68,mixed:82,murky:42})[c.water]??60;
- const rainScore=c.rain==null?null:(c.rain>=85?20:c.rain>=60?42:c.rain>=30?65:88);
+ const currentScore=({light:52,medium:65,strong:18,none:38})[c.current]??45;
+ const waterScore=({clear:45,mixed:62,murky:28})[c.water]??42;
+ const rainScore=c.rain==null?null:(c.rain>=85?18:c.rain>=60?32:c.rain>=30?48:58);
  const baitFit={levrek:['fish','artificial','worm'],cipura:['sulunez','shrimp','worm'],istavrit:['worm','shrimp','bread'],eskina:['shrimp','worm','fish'],mezgit:['worm','shrimp'],palamut:['artificial','fish'],kötek:['sulunez','worm','shrimp']};
- const baitScore=c.bait?(baitFit[fish]||[]).includes(c.bait)?82:58:null;
- const factors=[{v:windScore,w:.27},{v:waveScore,w:.27},{v:lightScore,w:.16},{v:currentScore,w:.10},{v:waterScore,w:.08},{v:rainScore,w:.06},{v:baitScore,w:.06}].filter(x=>x.v!==null);
+ const baitScore=c.bait?(baitFit[fish]||[]).includes(c.bait)?62:42:null;
+ const factors=[{v:windScore,w:.25},{v:waveScore,w:.25},{v:lightScore,w:.15},{v:currentScore,w:.12},{v:waterScore,w:.10},{v:rainScore,w:.07},{v:baitScore,w:.06}].filter(x=>x.v!==null);
  const totalWeight=factors.reduce((s,x)=>s+x.w,0);
- const score=Math.round(factors.reduce((s,x)=>s+x.v*x.w,0)/totalWeight);
+ const raw=factors.reduce((s,x)=>s+x.v*x.w,0)/totalWeight;
+ // Su sıcaklığı, akıntının gerçek yönü/hızı, derinlik ve yerel av kayıtları olmadığı için temkin payı.
+ const score=Math.max(5,Math.min(72,Math.round(raw-5)));
  const known=Number(windScore!==null)+Number(waveScore!==null)+Number(rainScore!==null);
  const confidence=known>=3?'Orta':known===2?'Düşük':'Çok düşük';
  return {score,confidence,windScore,waveScore,lightScore,currentScore,waterScore,rainScore,baitScore};
 }
+
 function renderHourly(weather,marine){
  const wh=weather&&weather.hourly,mh=marine&&marine.hourly;
  if(!wh||!wh.time||!wh.time.length){$('hourlyGrid').innerHTML='<p class="empty">Saatlik hava tahmini alınamadı.</p>';return}
@@ -188,7 +191,7 @@ function renderHourly(weather,marine){
   $('activityLabels').innerHTML=entries.map((e,i)=>'<span>'+(i%3===0?e.timeLabel:'')+'</span>').join('');
   function selectHour(index){
    const e=entries[index];document.querySelectorAll('.activity-hour').forEach((b,i)=>b.classList.toggle('selected',i===index));
-   const level=e.score>=80?'Pik aktivite':e.score>=60?'Yüksek aktivite':'Orta / düşük aktivite';
+   const level=e.score>=62?'Görece elverişli':e.score>=48?'Orta koşullar':'Düşük koşul uyumu';
    $('activityDetail').innerHTML='<strong>'+e.dt.toLocaleDateString('tr-TR',{day:'2-digit',month:'long'})+' · '+e.timeLabel+'</strong><div class="scoreline">%'+e.score+' · '+level+'</div><p>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+' · 🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</p><p>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+' · 🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</p>';
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
@@ -271,7 +274,7 @@ async function calculate(){
  if(scored.confidence==='Düşük'||scored.confidence==='Çok düşük')tips.push('Veri güveni sınırlı: su sıcaklığı, gelgit/akıntı yönü, derinlik ve yerel av kayıtları henüz modele dahil değil.');
  if(!tips.length)tips.push('Koşul uyumu orta düzeyde. Avlakta su hareketini ve yem balığı varlığını gözlemle.');
 
- const label=score>=80?'Yüksek koşul uyumu':score>=65?'Olumlu koşullar':score>=45?'Orta koşul uyumu':'Düşük koşul uyumu';
+ const label=score>=62?'Görece elverişli':score>=48?'Orta koşullar':score>=30?'Zayıf koşullar':'Elverişsiz koşullar';
  $('score').textContent=score+'/100';$('scoreLabel').textContent=label+' · Veri güveni: '+scored.confidence;$('meterFill').style.width=score+'%';
  $('summary').textContent=fishNames[fish]+' için '+$('location').value.trim()+' bölgesinde çevresel koşul uyumu '+score+'/100. Bu, yakalama olasılığı değildir.';
  if(!tips.length)tips.push('Avlakta gözlem yap ve yem sunumunu koşullara göre değiştir.');
