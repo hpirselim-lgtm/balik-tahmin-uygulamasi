@@ -280,10 +280,20 @@ function moonAgeDays(date){
 }
 function solunarScore(time,dayData){
  if(!time||!dayData||!dayData.events)return null;
- const target=new Date(time).getTime();
- const distance=(event)=>{const d=new Date(event).getTime();return Number.isFinite(d)?Math.abs(target-d)/60000:Infinity};
- const major=dayData.events.filter(e=>e.kind==='transit').map(e=>distance(e));
- const minor=dayData.events.filter(e=>e.kind==='rise'||e.kind==='set').map(e=>distance(e));
+ // Forecast and USNO event labels are both local wall-clock times for the selected avlak.
+ // Compare their displayed local date/time directly to avoid UTC-offset drift.
+ const targetDate=String(time).slice(0,10),targetClock=String(time).slice(11,16);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)||!/^\d{2}:\d{2}$/.test(targetClock))return null;
+ const target=Number(targetClock.slice(0,2))*60+Number(targetClock.slice(3,5));
+ const distance=event=>{
+  const clock=event.localTime||String(event.time||'').slice(11,16);
+  if(!/^\d{2}:\d{2}$/.test(clock))return Infinity;
+  const value=Number(clock.slice(0,2))*60+Number(clock.slice(3,5));
+  const raw=Math.abs(target-value);
+  return Math.min(raw,1440-raw);
+ };
+ const major=dayData.events.filter(e=>e.kind==='transit').map(distance);
+ const minor=dayData.events.filter(e=>e.kind==='rise'||e.kind==='set').map(distance);
  const majorDistance=major.length?Math.min(...major):Infinity;
  const minorDistance=minor.length?Math.min(...minor):Infinity;
  if(majorDistance<=60)return 100;
@@ -307,7 +317,7 @@ async function fetchSolunarForForecast(weather,lat,lon){
     if(!kind)return null;
     const hm=String(time).split(':');const hh=String(hm[0]).padStart(2,'0'),mm=String(hm[1]||'00').padStart(2,'0');
     const offset=(offsetHours>=0?'+':'-')+String(Math.floor(Math.abs(offsetHours))).padStart(2,'0')+':'+String(Math.round((Math.abs(offsetHours)%1)*60)).padStart(2,'0');
-    return {kind,phen:item.phen,time:new Date(date+'T'+hh+':'+mm+':00'+offset).toISOString()};
+    return {kind,phen:item.phen,localTime:hh+':'+mm,time:new Date(date+'T'+hh+':'+mm+':00'+offset).toISOString()};
    }).filter(Boolean);
    const phase=data.curphase||null,illum=Number.isFinite(Number(data.fracillum))?Number(data.fracillum)*100:null;
    return [date,{events:moon,phase,illum,source:'USNO'}];
