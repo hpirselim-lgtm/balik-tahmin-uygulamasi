@@ -41,7 +41,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}.result{position:static}.fields{grid-template-columns:1fr 1fr}.container{width:min(100% - 20px,600px)}header{padding:13px}.pill{display:none}}
 @media(max-width:390px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.score{font-size:3.5rem}}
 </style>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
 </head>
 <body>
 <div class="container">
@@ -127,7 +127,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 </section>
 <footer>Rastgele PRO • Tür bazlı bilimsel beslenme aktivitesi araştırması<br>Deniz verilerinde kıyı çözünürlüğü sınırlıdır. Kaynak:  <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:#9bb5ca">Open-Meteo</a></footer>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -420,13 +420,15 @@ async function calculate(){
  renderHistory();
 }
 function initMap(){
- if(map)return true;
- if(!window.L){$('mapCaption').textContent='Harita kütüphanesi yüklenemedi. Sayfayı yenileyip tekrar dene.';return false;}
+ if(map){setTimeout(()=>map.invalidateSize(true),150);return true;}
+ if(!window.L){$('mapCaption').textContent='Harita kütüphanesi yükleniyor…';return false;}
  try{
   map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
   const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
-  tiles.on('tileerror',()=>{$('mapCaption').textContent='Harita görüntüleri yüklenemedi. İnternet bağlantısını kontrol et.';});
+  tiles.on('tileerror',()=>{$('mapCaption').textContent='Harita döşemeleri alınamadı. Ağ bağlantısı veya harita sunucusu erişimini kontrol et.';});
+  tiles.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
   map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
+  setTimeout(()=>map&&map.invalidateSize(true),250);
   return true;
  }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
@@ -440,7 +442,7 @@ function setMapPoint(lat,lon){
 }
 $('toggleMap').addEventListener('click',()=>{
  const box=$('mapPicker');box.classList.toggle('open');
- if(box.classList.contains('open')){const ready=initMap();if(ready)setTimeout(()=>{if(map){map.invalidateSize(true);if(mapMarker)map.panTo(mapMarker.getLatLng());}},350);else setTimeout(()=>{if(!map&&window.L){initMap();if(map)map.invalidateSize(true);}},900)}
+ if(box.classList.contains('open')){setTimeout(()=>{if(!window.L){$('mapCaption').textContent='Harita yükleniyor…';return;}initMap();if(map){map.invalidateSize(true);if(mapMarker)map.panTo(mapMarker.getLatLng());}},180)}
 });
 form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
 
@@ -453,7 +455,7 @@ $('exportFieldLogs').addEventListener('click',()=>{
  a.href=url;a.download='rastgele-pro-av-seanslari.json';a.click();URL.revokeObjectURL(url);
  $('fieldLogStatus').textContent=records.length+' saha seansı JSON dosyası olarak dışa aktarıldı.';
 });
-$('fetchLive').addEventListener('click',fetchLive);
+// Live refresh control removed: map selection automatically loads conditions.
 $('fish').addEventListener('change',renderSpeciesScience);
 $('clearHistory').addEventListener('click',()=>{if(confirm('Tüm av kayıtları silinsin mi?')){localStorage.removeItem(historyKey);renderHistory()}});
 renderHistory();
