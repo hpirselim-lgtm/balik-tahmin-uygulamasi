@@ -421,14 +421,19 @@ async function calculate(){
 }
 function initMap(){
  if(map){setTimeout(()=>map.invalidateSize(true),150);return true;}
- if(!window.L){$('mapCaption').textContent='Harita kütüphanesi yükleniyor…';return false;}
+ if(!window.L){$('mapCaption').textContent='Harita motoru yüklenemedi. Sayfayı yenileyip tekrar dene.';return false;}
  try{
   map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
-  const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
-  tiles.on('tileerror',()=>{$('mapCaption').textContent='Harita döşemeleri alınamadı. Ağ bağlantısı veya harita sunucusu erişimini kontrol et.';});
-  tiles.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
+  let fallbackUsed=false;
+  const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'&copy; OpenStreetMap &copy; CARTO'});
+  const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'&copy; OpenStreetMap contributors'});
+  osm.addTo(map);
+  osm.on('tileerror',()=>{if(!fallbackUsed){fallbackUsed=true;if(map.hasLayer(osm))map.removeLayer(osm);carto.addTo(map);$('mapCaption').textContent='Alternatif harita kaynağı deneniyor…';}});
+  carto.on('tileerror',()=>{$('mapCaption').textContent='Harita sunucularına erişilemiyor. Ağ bağlantısı veya içerik engelleyici harita görüntülerini engelliyor olabilir.';});
+  carto.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
+  osm.on('load',()=>{$('mapCaption').textContent='Harita hazır. Avlak noktasına dokunarak konumunu seç.';});
   map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
-  setTimeout(()=>map&&map.invalidateSize(true),250);
+  setTimeout(()=>map&&map.invalidateSize(true),300);
   return true;
  }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
@@ -442,7 +447,7 @@ function setMapPoint(lat,lon){
 }
 $('toggleMap').addEventListener('click',()=>{
  const box=$('mapPicker');box.classList.toggle('open');
- if(box.classList.contains('open')){setTimeout(()=>{if(!window.L){$('mapCaption').textContent='Harita yükleniyor…';return;}initMap();if(map){map.invalidateSize(true);if(mapMarker)map.panTo(mapMarker.getLatLng());}},180)}
+ if(box.classList.contains('open')){ $('mapCaption').textContent='Harita hazırlanıyor…'; setTimeout(()=>{if(!window.L){$('mapCaption').textContent='Harita motoru yüklenemedi. Safari sayfasını yenileyip tekrar dene.';return;}initMap();if(map){map.invalidateSize(true);if(mapMarker)map.panTo(mapMarker.getLatLng());}},250)}
 });
 form.addEventListener('submit',async e=>{e.preventDefault();try{await calculate()}catch(err){console.error(err);$('liveStatus').textContent='Hesaplama hatası: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Lütfen sayfayı yenile.';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=false;button.textContent='🎯 AV TAHMİNİNİ HESAPLA'}}});
 
