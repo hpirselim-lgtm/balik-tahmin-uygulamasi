@@ -287,7 +287,8 @@ function fishingSuitability(fish,c){
  const environmentScore=totalWeight?Math.round(parts.reduce((s,x)=>s+x.value*x.weight,0)/totalWeight):null;
  // No species has a validated, comparable monthly/hourly stomach-fullness curve for this coast.
  // 50 is a neutral placeholder, explicitly not an observed feeding rate.
- const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);\n const feedingScore=feeding.score;
+ const feeding=speciesFeedingCoefficient(fish,c.month??new Date().getMonth(),region);
+ const feedingScore=feeding.score;
  const combined=combineFishingScores(environmentScore,feedingScore);
  const dataCoverage=Math.round(parts.length/3*100);
  const scoreRationale='Deneysel v0.1: çevresel puan (rüzgâr %45, dalga %40, basınç %15) ve nötr beslenme başlangıç değeri (50) eşit ağırlıkla birleştirilir. Hava eşikleri kıyı koşullarını sınıflandıran geçici operasyonel katsayılardır; balıkların bilimsel beslenme eşikleri değildir.';
