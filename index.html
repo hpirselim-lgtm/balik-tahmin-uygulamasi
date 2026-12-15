@@ -101,7 +101,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="activity-detail" id="activityDetail"><strong>Bilimsel aktivite modeli ayrıntıları</strong><p>Önce canlı hava ve deniz verilerini getir.</p></div>
 
 </section>
-<section class="card bottom" id="hourlySection"><div class="history-head"><h3>🗓️ 7 Günlük Avlak Tahmini</h3><span class="pill">7 GÜN</span></div><div class="weekly-days" id="weeklyDays"></div><div class="hourly-grid" id="hourlyGrid"><p class="empty">Önce canlı hava ve deniz verilerini getir. Saatlik tahminler burada ayrı ayrı görünecek.</p></div><p class="hourly-note" id="hourlyNote">Saatler avlak konumunun yerel saatine göredir.</p></section>
+<section class="card bottom" id="hourlySection"><div class="history-head"><h3>🗓️ 7 Günlük Avlak Tahmini</h3><span class="pill">7 GÜN</span></div><div class="weekly-days" id="weeklyDays"></div></section>
 
 <section class="card bottom" id="fieldLog">
  <div class="history-head"><h3>🧾 Bilimsel model için av seansı kaydı</h3><span class="pill">SAHA VERİSİ</span></div>
@@ -400,9 +400,7 @@ function renderHourly(weather,marine,solunarByDay={}){
   }
   document.querySelectorAll('.activity-hour').forEach((button,i)=>button.addEventListener('click',()=>selectHour(i)));
   if(entries.length)selectHour(0);
-  const cards=entries.map(e=>'<div class="hour-card"><strong>'+e.timeLabel+'</strong><span>💨 Rüzgâr: '+(e.wind==null?'—':Math.round(e.wind)+' km/sa')+'</span><span>🌊 Dalga: '+(e.wave==null?'—':Number(e.wave).toFixed(1)+' m')+'</span><span>🧭 Basınç: '+(e.pressure==null?'—':Math.round(e.pressure)+' hPa')+'</span><span>🌧️ Yağış: '+(e.rain==null?'—':Math.round(e.rain)+'%')+'</span><span>🌊 Periyot: '+(e.wavePeriod==null?'—':Number(e.wavePeriod).toFixed(1)+' sn')+'</span><span>🌡️ Su: '+(e.seaTemp==null?'—':Number(e.seaTemp).toFixed(1)+' °C')+'</span></div>').join('');
-  $('hourlyGrid').innerHTML='<div class="day-group"><div class="hourly-grid">'+cards+'</div></div>';
-  $('hourlyNote').textContent=title+' için saatlik tahminler. Saatler seçilen avlak konumunun yerel saatine göredir. Kaynak: Open-Meteo.';
+  // Saatlik ayrıntılar aktivite grafiğindeki seçili saat kartında gösterilir.
   document.querySelectorAll('.day-heading[data-day]').forEach(button=>button.classList.toggle('active',button.dataset.day===dayKey));
  }
  const dailyRows=dayKeys.map(dayKey=>{
