@@ -60,7 +60,7 @@ footer{text-align:center;color:#718ba1;font-size:.74rem;padding:22px 8px}
 <div class="fields">
 <div class="field full"><label for="location">Avlak / bölge</label><input id="location" placeholder="Örn. Trabzon, Yalıncak" value="Trabzon">
 <div class="map-actions"><button class="secondary" id="toggleMap" type="button">📍 Haritadan konum seç</button><button class="secondary" id="useGps" type="button">◎ Konumumu bul</button></div>
-<div id="mapPicker"><div id="pickMap"></div><p class="map-caption" id="mapCaption">Haritada avlanacağın noktaya dokun. İşaretçi seçtiğin noktayı gösterir.</p></div></div>
+<div id="mapPicker"><div id="pickMap"></div><p class="map-caption" id="mapCaption">Sade 2D haritada yer adlarını takip ederek avlağı bul ve noktaya dokun. Uydu veya 3D görünüm kullanılmaz.</p></div></div>
 <div class="field"><label for="fish">Hedef balık</label><select id="fish"><option value="levrek">Levrek</option><option value="cipura">Çipura</option><option value="istavrit">İstavrit</option><option value="eskina">Eşkina</option><option value="mezgit">Mezgit</option><option value="palamut">Palamut</option><option value="kötek">Kötek</option></select></div>
 <div class="field"><label for="time">Av saati</label><select id="time"><option value="dawn">Gün doğumu</option><option value="day">Gündüz</option><option value="dusk">Gün batımı</option><option value="night">Gece</option></select></div>
 <div class="field"><label for="wind">Rüzgâr (km/sa)</label><input id="wind" type="number" min="0" max="150" value="10" inputmode="decimal"></div>
@@ -294,8 +294,13 @@ async function calculate(){
 }
 function initMap(){
  if(map||!window.L)return;
- map=L.map('pickMap').setView([39.0,35.0],5);
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+ // Clean, flat 2D street map with readable place labels; no satellite or terrain layer.
+ map=L.map('pickMap',{zoomControl:true,scrollWheelZoom:true}).setView([39.0,35.0],6);
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+  maxZoom:20,
+  subdomains:'abcd',
+  attribution:'&copy; OpenStreetMap contributors &copy; CARTO'
+ }).addTo(map);
  map.on('click',e=>setMapPoint(e.latlng.lat,e.latlng.lng));
 }
 function setMapPoint(lat,lon){
