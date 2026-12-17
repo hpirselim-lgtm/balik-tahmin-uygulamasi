@@ -116,7 +116,7 @@ html{scroll-behavior:smooth;scroll-padding-top:86px}
  <p class="activity-sub">Seçtiğin avlak, hedef balık, yem ve son canlı verileri birlikte yorumlanır. Veri yoksa tahmin uydurulmaz.</p>
  <div id="meraAssistantIntro" class="advice"><strong>Av arkadaşın hazır</strong><p>Önce haritadan mera seçip canlı hava ve deniz verilerini yükle. Ardından aşağıdan soru sorabilir veya genel mera yorumunu alabilirsin.</p></div>
  <div id="meraAssistantChat" class="mera-chat" aria-live="polite"><div class="mera-message assistant"><strong>Mera Asistanı</strong><p>Merhaba! Seçtiğin merayı, balığı ve yemi birlikte değerlendirebilirim.</p></div></div>
- <div class="mera-quick"><button type="button" class="secondary" id="meraAnalyze">📍 Meramı yorumla</button><button type="button" class="secondary" data-mera-question="Bu koşullarda hangi yem daha uygun?">🪱 Yem öner</button><button type="button" class="secondary" data-mera-question="Av için hangi saat aralığı daha uygun?">🕒 Saat öner</button></div>
+ <div class="mera-quick"><button type="button" class="secondary" id="meraAnalyze" onclick="window.meraAssistantRun('Seçtiğim merayı ve mevcut koşulları yorumla.')">📍 Meramı yorumla</button><button type="button" class="secondary" onclick="window.meraAssistantRun('Bu koşullarda hangi yem daha uygun?')">🪱 Yem öner</button><button type="button" class="secondary" onclick="window.meraAssistantRun('Av için hangi saat aralığı daha uygun?')">🕒 Saat öner</button></div>
  <div id="meraAssistantForm" class="mera-form"><input id="meraQuestion" type="text" maxlength="240" placeholder="Meraya veya ava dair soru sor..." aria-label="Mera asistanına soru sor"><button id="meraSendButton" type="button" class="primary">Gönder</button></div>
  <p class="hint">Bu sürüm uygulama içinde çalışan kural tabanlı yardımcıdır; internet üzerinden bir yapay zekâ servisine veri göndermez. Yorumlar garanti veya bilimsel yakalama olasılığı değildir.</p>
 </section>
@@ -610,6 +610,16 @@ renderHistory();
 renderFieldLogs();
 renderSpeciesScience();
 if($('logDate'))$('logDate').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+// Önceki oturumda seçilen merayı sayfa açılışında geri yükle.
+try{
+ const saved=JSON.parse(localStorage.getItem(selectedMeraStorageKey)||'null');
+ if(saved&&Number.isFinite(saved.lat)&&Number.isFinite(saved.lon)){
+  selectedCoords={lat:saved.lat,lon:saved.lon};
+  selectedMeraName=saved.name||'';
+  $('location').value=saved.name||'Kayıtlı mera';
+  $('liveStatus').textContent='Kayıtlı mera geri yüklendi. Canlı verileri yenilemek için haritayı açıp noktayı tekrar seç.';
+ }
+}catch(e){}
 // Live data is loaded only after a map point is selected.
 $('liveStatus').textContent='Önce haritadan avlanacağın noktayı seç. Canlı hava ve deniz verileri otomatik yüklenecek.';
 })();
@@ -721,8 +731,7 @@ async function meraAssistantAsk(question){
 function sendMeraQuestion(){const input=$('meraQuestion');const q=input.value;input.value='';meraAssistantAsk(q)}
 $('meraSendButton').addEventListener('click',sendMeraQuestion);
 $('meraQuestion').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendMeraQuestion()}});
-$('meraAnalyze').addEventListener('click',()=>meraAssistantAsk('Seçtiğim merayı ve mevcut koşulları yorumla.'));
-document.querySelectorAll('[data-mera-question]').forEach(b=>b.addEventListener('click',()=>meraAssistantAsk(b.dataset.meraQuestion)));
+window.meraAssistantRun=function(question){try{meraAssistantAsk(question)}catch(err){console.error(err);meraAssistantAdd('Asistan başlatılamadı: '+(err&&err.message?err.message:'Bilinmeyen hata'),'assistant')}};
 </script>
 </body>
 </html>
