@@ -182,7 +182,7 @@ function saveFieldLog(){
 }
 
 let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null,liveSnapshot=null,solunarForecast={};
-window.rastgeleMeraContext=()=>({selectedCoords,liveSnapshot,solunarForecast,fishNames});
+window.rastgeleMeraContext=()=>({selectedCoords,liveSnapshot,solunarForecast,fishNames,speciesModels});
 window.rastgeleInitMap=initMap;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
 function renderSpeciesScience(){
@@ -674,13 +674,13 @@ async function fetchMeraGeoContext(lat,lon){
 }
 async function meraAssistantReply(question){
  const state=window.rastgeleMeraContext?window.rastgeleMeraContext():{};
- const fish=$('fish').value,bait=$('bait').value,fishName=state.fishNames?.[fish]||fish;
+ const fish=document.getElementById('fish')?.value||'levrek',bait=document.getElementById('bait')?.value||'Belirtilmedi',fishName=state.fishNames?.[fish]||fish;
  const s=state.liveSnapshot,coords=state.selectedCoords,geo=meraGeoContext;
  if(!coords||!s)return 'Seçili mera için canlı veri henüz hazır değil. Haritadan noktayı seç; hava ve deniz verileri yüklendikten sonra tekrar yorumlat.';
  const num=(v,d=1)=>Number.isFinite(Number(v))?Number(v).toFixed(d):null;
  const wind=num(s.wind,0),wave=num(s.wave,1),pressure=num(s.pressure,0),temp=num(s.seaTemp,1),current=num(s.currentVelocity,1);
  const sol=(state.solunarForecast||{})[(s.time||'').slice(0,10)];
- const model=speciesModels[fish]||speciesModels.levrek,q=(question||'').toLocaleLowerCase('tr-TR');
+ const models=state.speciesModels||{},model=models[fish]||models.levrek||{},q=(question||'').toLocaleLowerCase('tr-TR');
  const safety=[];
  if(Number.isFinite(Number(s.wind))&&s.wind>=30)safety.push('Rüzgâr çok kuvvetli; kıyıda veya mendirekte avı ertele.');
  else if(Number.isFinite(Number(s.wind))&&s.wind>=20)safety.push('Rüzgâr belirgin; atış ve takım kontrolü zorlaşabilir.');
@@ -706,7 +706,7 @@ async function meraAssistantReply(question){
  return 'MERA ANALİZİ — '+fishName+'\n'+locationText+'\n'+conditions+'\nTür ve habitat: '+habitat+'\nYem değerlendirmesi: '+diet+'\nSaatlik aktivite grafiğinde en yüksek ilk zamanlar: '+hourSummary+'. Solunar: '+solText+'. '+recommendation+(safety.length?' Güvenlik uyarısı: '+safety.join(' '):'')+' Bu analiz OSM harita öğeleri ve canlı meteorolojik/deniz verilerine dayanır; sualtı sonar verisi veya gerçek balık yoğunluğu değildir.';
 }
 function meraAssistantAdd(text,who){
- const host=$('meraAssistantChat');if(!host)return;
+ const host=document.getElementById('meraAssistantChat');if(!host)return;
  const node=document.createElement('div');node.className='mera-message '+(who==='user'?'user':'assistant');
  const strong=document.createElement('strong');strong.textContent=who==='user'?'Sen':'Mera Asistanı';
  const p=document.createElement('p');p.textContent=text;
@@ -714,7 +714,7 @@ function meraAssistantAdd(text,who){
 }
 async function meraAssistantAsk(question){
  const q=(question||'').trim();if(!q)return;
- const sendButton=$('meraAssistantForm')?.querySelector('button[type="submit"]');
+ const sendButton=document.getElementById('meraSendButton');
  if(sendButton){sendButton.disabled=true;sendButton.textContent='Yorumlanıyor…';}
  meraAssistantAdd(q,'user');
  meraAssistantAdd('Meranı ve seçili balık-yem bilgilerini değerlendiriyorum…','assistant');
@@ -739,9 +739,9 @@ async function meraAssistantAsk(question){
 }
 
 // Mera Asistanı etkileşimleri
-function sendMeraQuestion(){const input=$('meraQuestion');const q=input.value;input.value='';meraAssistantAsk(q)}
-$('meraSendButton').addEventListener('click',sendMeraQuestion);
-$('meraQuestion').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendMeraQuestion()}});
+function sendMeraQuestion(){const input=document.getElementById('meraQuestion');const q=input.value;input.value='';meraAssistantAsk(q)}
+document.getElementById('meraSendButton')?.addEventListener('click',sendMeraQuestion);
+document.getElementById('meraQuestion')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendMeraQuestion()}});
 window.meraAssistantRun=function(question){try{meraAssistantAsk(question)}catch(err){console.error(err);meraAssistantAdd('Asistan başlatılamadı: '+(err&&err.message?err.message:'Bilinmeyen hata'),'assistant')}};
 </script>
 </body>
