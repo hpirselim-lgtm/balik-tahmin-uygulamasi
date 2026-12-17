@@ -413,6 +413,7 @@ function renderHourly(weather,marine,solunarByDay={}){
  function selectDay(dayKey){
   activeDay=dayKey;
   const entries=groups[dayKey]||[];
+  window.meraHourlyEntries=entries;
   const date=new Date(dayKey+'T12:00:00');
   const title=date.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});
   $('activitySection').querySelector('h3').textContent='📊 '+title+' · Saatlik balık aktivitesi';
