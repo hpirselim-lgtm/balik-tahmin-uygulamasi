@@ -117,7 +117,7 @@ html{scroll-behavior:smooth;scroll-padding-top:86px}
  <div id="meraAssistantIntro" class="advice"><strong>Av arkadaşın hazır</strong><p>Önce haritadan mera seçip canlı hava ve deniz verilerini yükle. Ardından aşağıdan soru sorabilir veya genel mera yorumunu alabilirsin.</p></div>
  <div id="meraAssistantChat" class="mera-chat" aria-live="polite"><div class="mera-message assistant"><strong>Mera Asistanı</strong><p>Merhaba! Seçtiğin merayı, balığı ve yemi birlikte değerlendirebilirim.</p></div></div>
  <div class="mera-quick"><button type="button" class="secondary" id="meraAnalyze">📍 Meramı yorumla</button><button type="button" class="secondary" data-mera-question="Bu koşullarda hangi yem daha uygun?">🪱 Yem öner</button><button type="button" class="secondary" data-mera-question="Av için hangi saat aralığı daha uygun?">🕒 Saat öner</button></div>
- <form id="meraAssistantForm" class="mera-form"><input id="meraQuestion" type="text" maxlength="240" placeholder="Meraya veya ava dair soru sor..." aria-label="Mera asistanına soru sor"><button type="submit" class="primary">Gönder</button></form>
+ <div id="meraAssistantForm" class="mera-form"><input id="meraQuestion" type="text" maxlength="240" placeholder="Meraya veya ava dair soru sor..." aria-label="Mera asistanına soru sor"><button id="meraSendButton" type="button" class="primary">Gönder</button></div>
  <p class="hint">Bu sürüm uygulama içinde çalışan kural tabanlı yardımcıdır; internet üzerinden bir yapay zekâ servisine veri göndermez. Yorumlar garanti veya bilimsel yakalama olasılığı değildir.</p>
 </section>
 <section class="card bottom" id="hourlySection"><div class="history-head"><h3>🗓️ 7 Günlük Avlak Tahmini</h3><span class="pill">7 GÜN</span></div><div class="weekly-days" id="weeklyDays"></div></section>
@@ -551,6 +551,7 @@ function initMap(){
  }catch(err){$('mapCaption').textContent='Harita açılamadı: '+(err.message||'Bilinmeyen hata');map=null;return false;}
 }
 const meraStorageKey='rastgeleProMerasV1';
+const selectedMeraStorageKey='rastgeleProSelectedMeraV1';
 function getSavedMeras(){try{return JSON.parse(localStorage.getItem(meraStorageKey)||'[]')}catch(e){return[]}}
 function renderSavedMeras(){
  const select=$('savedMeras');if(!select)return;
@@ -570,6 +571,7 @@ function saveSelectedMera(){
 function setMapPoint(lat,lon,meraName=''){
  selectedCoords={lat,lon};
  selectedMeraName=meraName||'';
+ try{localStorage.setItem(selectedMeraStorageKey,JSON.stringify({lat,lon,name:selectedMeraName}));}catch(e){}
  liveSnapshot=null;
  meraGeoContext=null;
  meraGeoPromise=fetchMeraGeoContext(lat,lon);
@@ -716,7 +718,9 @@ async function meraAssistantAsk(question){
 }
 
 // Mera Asistanı etkileşimleri
-$('meraAssistantForm').addEventListener('submit',e=>{e.preventDefault();const q=$('meraQuestion').value;$('meraQuestion').value='';meraAssistantAsk(q)});
+function sendMeraQuestion(){const input=$('meraQuestion');const q=input.value;input.value='';meraAssistantAsk(q)}
+$('meraSendButton').addEventListener('click',sendMeraQuestion);
+$('meraQuestion').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendMeraQuestion()}});
 $('meraAnalyze').addEventListener('click',()=>meraAssistantAsk('Seçtiğim merayı ve mevcut koşulları yorumla.'));
 document.querySelectorAll('[data-mera-question]').forEach(b=>b.addEventListener('click',()=>meraAssistantAsk(b.dataset.meraQuestion)));
 </script>
