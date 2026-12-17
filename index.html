@@ -679,76 +679,63 @@ async function fetchMeraGeoContext(lat,lon){
 }
 async function meraAssistantReply(question){
  const state=window.rastgeleMeraContext?window.rastgeleMeraContext():{};
- const fish=document.getElementById('fish')?.value||'levrek',bait=document.getElementById('bait')?.value||'Belirtilmedi',fishName=state.fishNames?.[fish]||fish;
- const s=state.liveSnapshot,coords=state.selectedCoords,geo=meraGeoContext;
- if(!coords||!s)return 'Seçili mera için canlı veri henüz hazır değil. Haritadan noktayı seç; hava ve deniz verileri yüklendikten sonra tekrar yorumlat.';
- const num=(v,d=1)=>Number.isFinite(Number(v))?Number(v).toFixed(d):null;
- const wind=num(s.wind,0),wave=num(s.wave,1),pressure=num(s.pressure,0),temp=num(s.seaTemp,1),current=num(s.currentVelocity,1);
- const sol=(state.solunarForecast||{})[(s.time||'').slice(0,10)];
- const models=state.speciesModels||{},model=models[fish]||models.levrek||{},q=(question||'').toLocaleLowerCase('tr-TR');
- const safety=[];
- if(Number.isFinite(Number(s.wind))&&s.wind>=30)safety.push('Rüzgâr çok kuvvetli; kıyıda veya mendirekte avı ertele.');
- else if(Number.isFinite(Number(s.wind))&&s.wind>=20)safety.push('Rüzgâr belirgin; atış ve takım kontrolü zorlaşabilir.');
- if(Number.isFinite(Number(s.wave))&&s.wave>=1.5)safety.push('Dalga yüksek; kayalık ve mendirek kenarına yaklaşma.');
- else if(Number.isFinite(Number(s.wave))&&s.wave>=1)safety.push('Dalga hareketli; ıslak kayalarda ve mendirekte temkinli ol.');
- const place=selectedMeraName||geo?.area||geo?.displayName||'Harita koordinatı; yer adı çözümlenemedi';
- const features=geo?.features||[];
- const featureText=features.length?features.slice(0,5).map(x=>(x.name?x.name+' — ':'')+x.label+(x.distance!==null?' ('+x.distance+' m)':'')).join('; '):'OpenStreetMap kayıtlarında 700 m çevrede tanımlı kıyı yapısı bulunamadı; bu, yapının sahada olmadığı anlamına gelmez.';
- const locationText='Mera konumu: '+place+'. Koordinat: '+coords.lat.toFixed(5)+', '+coords.lon.toFixed(5)+'. Harita verisine göre çevre: '+(geo?.shoreType||'kıyı tipi belirlenemedi')+'. Yakın harita öğeleri: '+featureText;
- const depthValue=document.getElementById('meraDepth')?.value.trim()||'';
- const bottomValue=document.getElementById('meraBottom')?.value||'';
- const manualSeabed=' Kullanıcının manuel girdiği sualtı bilgisi: derinlik '+(depthValue?depthValue+' m':'belirtilmedi')+'; dip yapısı '+(bottomValue||'belirtilmedi')+'. Bu bilgiler kullanıcı beyanıdır; bağımsız olarak doğrulanmış ölçüm değildir.';
- const conditions='Canlı koşullar: rüzgâr '+(wind??'veri yok')+' km/sa, dalga '+(wave??'veri yok')+' m, basınç '+(pressure??'veri yok')+' hPa, su sıcaklığı '+(temp??'veri yok')+' °C, akıntı '+(current??'veri yok')+' km/sa.';
- const diet='Hedef tür: '+fishName+'. Türün bilinen diyeti: '+(Array.isArray(model.diet)?model.diet.join('; '):model.diet||'Yeterli tür verisi yok')+'. Seçilen yem: '+bait+'.';
- const depth=depthValue?Number(depthValue):null;
- const bottom=bottomValue;
- const depthBand=depth===null?'derinlik girilmedi':depth<3?'sığ kıyı (3 m altı)':depth<=8?'sığ-orta derinlik (3–8 m)':depth<=20?'orta derinlik (8–20 m)':'derin su (20 m üzeri)';
- let habitat='',fit='',method='',baitAdvice='';
- if(fish==='eskina'){
-  habitat='Eşkina dip ilişkili ve saklanma alanı kullanan bir türdür. Kayalık/taşlık dip, oyuk ve çatlakların bulunması eşkina açısından olumlu habitat işaretidir.';
-  fit=/taşlık|kayalık|yapay resif/i.test(bottom)?'Dip türü eşkinanın saklanabileceği sert zeminle uyumlu. Bu, balığın o noktada bulunduğunu kanıtlamaz.':/kum|çamur/i.test(bottom)?'Girilen yumuşak dip, eşkinanın tipik taşlık saklanma alanı beklentisiyle daha az örtüşüyor; yakınında kaya veya blok sınırı aranmalı.':'Dip bilgisi eksik; eşkina için sert zemin ve oyuk olup olmadığı belirleyici.';
-  method='Takımı dibe yakın ve mümkün olduğunca sabit tut; taşların arasına sıkıştırmadan, kaya-kum geçişinin hemen kenarını tara. Takılma riskini azaltmak için kurşun ve beden düzenini buna göre seç.';
-  baitAdvice='Boru kurdu, mamun veya karides gibi doğal yemleri küçük ve doğal sunumla dene; yerel tecrüben ve balığın o günkü iştahı önceliklidir.';
- }else if(fish==='cipura'){
-  habitat='Çipura kabuklu canlılar ve bentik besinleri ararken kumlu, çakıllı ve karışık zeminleri kullanabilir.';
-  fit=/kum|çakıl|karışık/i.test(bottom)?'Girilen dip yapısı çipuranın besin arayabileceği zeminlerle uyumlu. Kabuklu canlı varlığı bilinmediği için uygunluk kesin değil.':/taşlık|kayalık/i.test(bottom)?'Sert zemin tek başına çipura için yeterli gösterge değil; kaya-kum geçişi ve kum cepleri daha mantıklı hedef olur.':'Dip bilgisi net değil; kum-çakıl geçişi ve doğal besin varlığı kontrol edilmeli.';
-  method='Kaya-kum sınırına veya kum ceplerine atış yap; yemi dipte doğal bırak ve takılma durumunu gözle.';
-  baitAdvice='Sülünez, midye veya uygun boyda karides gibi doğal yemler denenebilir.';
- }else if(fish==='mezgit'){
-  habitat='Mezgit dipte beslenen bir türdür; yumuşak, kumlu-çamurlu ve karışık zeminler araştırılabilir.';
-  fit=/kum|çamur|karışık/i.test(bottom)?'Girilen dip, mezgit için araştırmaya değer bir taban tipi. Derinlik ve yerel dağılım tek başına balık varlığını göstermez.':/taşlık|kayalık/i.test(bottom)?'Kayalık dip mezgit için ilk tercih olmayabilir; yakındaki kumlu-çamurlu geçişi denemek daha mantıklı.':'Dip tipi girilmediği için taban uygunluğu değerlendirilemiyor.';
-  method='Yemi dipte tutarak farklı mesafe ve derinlikleri sırayla dene; küçük vuruşlarda takımı hemen sürükleme.';
-  baitAdvice='Küçük balık parçası, karides veya kurt türü doğal yemler kullanılabilir.';
- }else if(fish==='levrek'){
-  habitat='Levrek için tek bir ideal dip tipi yoktur; avı belirleyen önemli unsurlardan biri yem balığının ve akıntının kıyı yapılarıyla kesişmesidir.';
-  fit=/taşlık|kayalık|karışık|çakıl/i.test(bottom)?'Sert/karışık dip pusu ve geçiş hattı oluşturabilir; özellikle yakınında kumluk, liman ağzı veya akıntı sınırı varsa araştırmaya değer.':/kum/i.test(bottom)?'Kumluk dipte tek başına oyalanmak yerine kıyı kırığı, mendirek ucu ve yem balığının toplandığı sınırı ara.':'Dip tipi net olmadığı için kıyı geçişleri ve yem balığı hareketi daha belirleyici.';
-  method='Sığlıkta sabah-akşam ışık geçişlerini, köpük hattını ve akıntı sınırını tara. Yem balığı görünmüyorsa aynı noktada uzun süre ısrar etme.';
-  baitAdvice='Canlı yem veya balık parçası kullanıyorsan akıntıya doğal sun; sahte yemle avlanıyorsan kıyı çizgisi ve yapı kenarlarını tara.';
- }else if(fish==='istavrit'||fish==='palamut'){
-  habitat=fish==='istavrit'?'İstavrit pelajik sürü balığıdır; dip yapısı tek başına belirleyici değildir.':'Palamut açık su ve kıyı boyunca hareket eden yem balığı sürülerini takip eder; dip yapısı ikincil bilgidir.';
-  fit='Bu tür için derinlik ve dipten çok su kolonu, yem balığı sürüsü, akıntı ve avlanan balığın hangi seviyede dolaştığı önemlidir.';
-  method='Farklı su seviyelerini tara; yüzey hareketi, kuş dalışı ve yem balığı belirtisi varsa atışı o hattın önüne yap.';
-  baitAdvice='İstavritte küçük yem veya uygun çapta çapari; palamutta hedef balığın boyuna uygun sahte veya yemli takım tercih edilebilir.';
- }else{
-  habitat='Bu tür için dip yapısına göre güvenilir bir uygunluk hükmü vermek için yeterli yerel veri yok.';
-  fit='Saha gözlemi ve av kayıtları olmadan dip uygunluğu sınıflandırılamaz.';
-  method='Önce farklı mesafe ve su seviyelerini kontrollü biçimde dene.';
-  baitAdvice='Seçilen yemin sunumunu hedef türün doğal beslenmesine göre ayarla.';
- }
- const depthAdvice=depth===null?'Derinlik girilmediği için derinlik etkisi yorumlanmadı.':depth<3?'Sığ su: gündüz balığın ürkme ihtimali artabilir; ışığın azaldığı saatleri ve dalganın kıyıyı hareketlendirdiği güvenli koşulları dene.':depth<=8?'Bu derinlik kıyı avında farklı türler için çalışabilir; balığın dolaştığı seviyeyi ve yem balığı varlığını gözleyerek sunum yüksekliğini ayarla.':depth<=20?'Orta derinlik: dipte avlanan türlerde yemi tabana yakın, pelajik türlerde ise farklı su seviyelerinde denemek gerekir.':'Derin su: kıyıdan erişilen derinlikte takımın dibe ulaştığını ve akıntıda sürüklenmediğini kontrol et.';
- const envAdvice=(Number(s.wave)>=1?'Dalga belirgin; kıyı köpüğü ve akıntı hattı oluşabilir ama kayalıkta güvenlik öncelikli.':Number(s.wave)<=0.3?'Deniz sakin; sığ ve berrak suda balık ürkebileceğinden daha uzağa/ince takıma yönelmek gerekebilir.':'Dalga seviyesi orta; kıyı hareketini ve takımın duruşunu gözle.')+' '+(Number(s.currentVelocity)>=0.5?'Akıntı hissedilir düzeyde; yemin sürüklenmesini ve takım açısını hesaba kat.':'Akıntı zayıf; yemi sabit tutmak daha kolay olabilir, fakat balık hareketi ayrıca aranmalı.');
- const depthLabel='Girilen derinlik: '+(depth===null?'belirtilmedi':depth+' m ('+depthBand+')')+'; dip: '+(bottom||'belirtilmedi')+'.';
- const solText=sol?.events?.length?sol.events.map(e=>e.phen+' '+new Date(e.time).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})).join(', '):'Solunar olayı alınamadı';
+ const fish=document.getElementById('fish')?.value||'levrek';
+ const bait=document.getElementById('bait')?.value||'Belirtilmedi';
+ const fishName=state.fishNames?.[fish]||fish;
+ const s=state.liveSnapshot,coords=state.selectedCoords;
+ if(!coords||!s)return 'Önce haritadan avlak seç ve canlı verileri yükle.';
+ const q=(question||'').toLocaleLowerCase('tr-TR');
+ const depthRaw=document.getElementById('meraDepth')?.value.trim()||'';
+ const depth=depthRaw?Number(depthRaw):null;
+ const bottom=document.getElementById('meraBottom')?.value||'';
+ const wind=Number(s.wind),wave=Number(s.wave),current=Number(s.currentVelocity);
  const hours=Array.isArray(window.meraHourlyEntries)?window.meraHourlyEntries:[];
- const hourSummary=hours.length?hours.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.timeLabel+' (%'+x.score+')').join(', '):'Saatlik aktivite dizisi henüz asistan için hazır değil';
- let recommendation='Bu noktayı kesin olarak iyi mera ilan edemem. Harita öğeleri, tür habitatı ve ölçülen koşullar birlikte değerlendirilmelidir.';
- if(features.length&&fish==='eskina'&&features.some(x=>/kayalık|mendirek|iskele/.test(x.label)))recommendation='Harita verisi kayalık/mendirek/iskele yapısına işaret ediyor; eşkina açısından araştırmaya değer bir habitat olabilir. Ancak sualtı taşlık yapısı ve balık varlığı harita verisinden doğrulanamaz.';
- else if(features.length&&fish==='cipura'&&features.some(x=>/plaj|kumsal/.test(x.label)))recommendation='Harita verisi kumsal/plaj kıyısını gösteriyor; çipura için dip yapısı ve kabuklu varlığı ayrıca doğrulanmalı.';
- else if(features.length&&fish==='levrek')recommendation='Kıyı yapısı haritada tanımlanmış. Levrek için özellikle yem balığı hareketi, akıntı hattı ve köpük bölgesi sahada gözlenmeli.';
- if(q.includes('saat')||q.includes('ne zaman')||q.includes('zaman'))return fishName+' için saat değerlendirmesi: '+hourSummary+'. Solunar: '+solText+'. '+depthAdvice+' '+envAdvice+' Saatlik puanlar göreli model endeksidir, yakalama olasılığı değildir. '+(safety.length?'Güvenlik: '+safety.join(' '):'')+' Saatlik grafikte öne çıkan zamanlar: '+hourSummary+'. Solunar olayları: '+solText+'. Bunlar garanti değildir; grafikteki yüksek aktivite saatleri yalnızca modelin göreli değerlendirmesidir. '+(safety.length?'Güvenlik: '+safety.join(' '):'');
- if(q.includes('yem')||q.includes('takım')||q.includes('kanca'))return fishName+' için yem/takım yorumu: '+baitAdvice+' '+method+' '+depthLabel+' '+fit+' '+envAdvice+' Seçilen yem: '+bait+'. Yerel balık varlığı doğrulanmış değil.';
- if(q.includes('neresi')||q.includes('mera')||q.includes('konum')||q.includes('dip')||q.includes('habitat'))return fishName+' için mera değerlendirmesi: '+habitat+' '+depthLabel+' '+fit+' '+depthAdvice+' '+method+' Harita verisi sualtı dip yapısını veya balık yoğunluğunu ölçmez; dip bilgisi senin beyanındır.';
- return 'MERA ANALİZİ — '+fishName+'\n'+depthLabel+'\nSONUÇ: '+fit+'\nHABİTAT: '+habitat+'\nDERİNLİK ETKİSİ: '+depthAdvice+'\nAV PLANI: '+method+'\nYEM: '+baitAdvice+'\nCANLI KOŞUL ETKİSİ: '+envAdvice+'\nSaatlik modelde öne çıkan zamanlar: '+hourSummary+'. Solunar: '+solText+'. '+(safety.length?'Güvenlik: '+safety.join(' '):'')+' Bu yorum dip bilgisi olarak senin girişini kullanır; sualtı sonar veya balık yoğunluğu ölçümü değildir.';
+ const best=hours.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score).slice(0,2);
+ const bestText=best.length?best.map(x=>x.timeLabel).join(' ve '):'Saatlik veri yok';
+ let fit='',method='',baitAdvice='';
+ if(fish==='eskina'){
+  fit=/taşlık|kayalık|yapay resif/i.test(bottom)?'Uygun habitat işareti: taşlık dip eşkinanın saklanma alanlarıyla örtüşüyor.':'Eşkina için taşlık ve oyuklu alanlar daha uygun; girilen dip bu yapıyı göstermiyor.';
+  method='Takımı dipte, kaya-kum sınırında tut. Taşların arasına atıp takımı sıkıştırma.';
+  baitAdvice='Boru kurdu veya karides dene; yemi dipten fazla kaldırma.';
+ }else if(fish==='cipura'){
+  fit=/kum|çakıl|karışık/i.test(bottom)?'Dip yapısı çipuranın besin arayabileceği kumlu-çakıllı zeminle uyumlu.':'Kayalık zeminde doğrudan beklemek yerine yakınındaki kumluk cepleri ve kaya-kum sınırını ara.';
+  method='Yemi kumluk geçişe bırak; takımın kayalara sürüklenmemesine dikkat et.';
+  baitAdvice='Sülünez veya karides kullan.';
+ }else if(fish==='mezgit'){
+  fit=/kum|çamur|karışık/i.test(bottom)?'Dip yapısı mezgit için araştırmaya değer.':'Mezgit için yakındaki kumlu-çamurlu zemini denemek daha mantıklı.';
+  method='Yemi dibe yakın tut; farklı mesafeleri sırayla dene.';
+  baitAdvice='Küçük balık parçası, karides veya kurt kullan.';
+ }else if(fish==='levrek'){
+  fit=/taşlık|kayalık|karışık|çakıl/i.test(bottom)?'Kayalık dip levrek için tek başına yeterli değil; kaya-kum sınırı, akıntı hattı ve yem balığı varsa nokta daha ilgi çekici olur.':'Dip yapısından çok yem balığı ve kıyı akıntısı belirleyici.';
+  method='Köpük hattını, mendirek ucunu ve akıntı sınırını tara. Yem balığı yoksa aynı noktada uzun süre bekleme.';
+  baitAdvice='Balık parçası veya canlı yem kullan; sahte yemle kıyı ve yapı kenarlarını tara.';
+ }else if(fish==='istavrit'||fish==='palamut'){
+  fit='Bu türlerde dip yapısı belirleyici değil; sürü ve su kolonu daha önemli.';
+  method='Yüzey hareketini izle ve farklı su seviyelerini tara.';
+  baitAdvice=fish==='istavrit'?'Küçük çapari veya küçük doğal yem kullan.':'Uygun boyda sahte veya yemli takım dene.';
+ }else{
+  fit='Bu tür için girilen dip yapısından kesin uygunluk çıkarılamaz.';
+  method='Farklı mesafe ve seviyeleri kontrollü dene.';
+  baitAdvice='Türün doğal besinine uygun yem seç.';
+ }
+ const depthText=depth===null?'Derinlik girilmemiş.':depth<3?'Sığ su ('+depth+' m): ışığın azaldığı saatleri ve güvenli kıyı hareketini değerlendir.':depth<=8?depth+' m: kıyı avında çalışılabilecek derinlik; yemi hedef balığın beslendiği seviyede sun.':depth+' m: takımın dibe ulaştığını ve akıntıda sürüklenmediğini kontrol et.';
+ const sea=[];
+ if(Number.isFinite(wind))sea.push('rüzgâr '+Math.round(wind)+' km/sa');
+ if(Number.isFinite(wave))sea.push('dalga '+wave.toFixed(1)+' m');
+ if(Number.isFinite(current))sea.push('akıntı '+current.toFixed(1)+' km/sa');
+ const weather=sea.length?'Deniz: '+sea.join(', ')+'.':'Canlı deniz verisi eksik.';
+ const safety=[];
+ if(wind>=30)safety.push('Rüzgâr çok kuvvetli; avı ertele.');
+ else if(wind>=20)safety.push('Rüzgâr güçlü; atış kontrolüne dikkat et.');
+ if(wave>=1.5)safety.push('Dalga yüksek; kayalık ve mendirek kenarına yaklaşma.');
+ else if(wave>=1)safety.push('Kaygan kayalarda dikkatli ol.');
+ const isTime=q.includes('saat')||q.includes('ne zaman')||q.includes('zaman');
+ const isBait=q.includes('yem')||q.includes('takım')||q.includes('kanca');
+ const isHabitat=q.includes('dip')||q.includes('habitat')||q.includes('uygun')||q.includes('mera')||q.includes('konum');
+ if(isTime)return 'EN UYGUN SAAT: '+bestText+'. '+weather+(safety.length?' Güvenlik: '+safety.join(' '):'');
+ if(isBait)return 'YEM: '+baitAdvice+' TAKTİK: '+method;
+ if(isHabitat)return 'DEĞERLENDİRME: '+fit+' DERİNLİK: '+depthText;
+ return 'SONUÇ: '+fit+'\n\nDERİNLİK: '+depthText+'\n\nAV TAKTİĞİ: '+method+'\n\nYEM: '+baitAdvice+'\n\nKOŞULLAR: '+weather+(safety.length?'\nGÜVENLİK: '+safety.join(' '):'')+'\n\nHedef balık: '+fishName+'. Girilen yem: '+bait+'.';
 }
 function meraAssistantAdd(text,who){
  const host=document.getElementById('meraAssistantChat');if(!host)return;
