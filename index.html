@@ -691,11 +691,28 @@ function meraAssistantAdd(text,who){
 }
 async function meraAssistantAsk(question){
  const q=(question||'').trim();if(!q)return;
+ const sendButton=$('meraAssistantForm')?.querySelector('button[type="submit"]');
+ if(sendButton){sendButton.disabled=true;sendButton.textContent='Yorumlanıyor…';}
  meraAssistantAdd(q,'user');
- const waitLimit=p=>Promise.race([Promise.resolve(p).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),15000))]);
- if(meraGeoPromise){meraAssistantAdd('Seçili meranın çevresini haritadan kontrol ediyorum…','assistant');await waitLimit(meraGeoPromise);}
- if(meraLivePromise){meraAssistantAdd('Bu meranın güncel hava ve deniz verilerini bekliyorum…','assistant');await waitLimit(meraLivePromise);}
- meraAssistantAdd(await meraAssistantReply(q),'assistant');
+ meraAssistantAdd('Meranı ve seçili balık-yem bilgilerini değerlendiriyorum…','assistant');
+ const waitLimit=async p=>{
+  if(!p)return null;
+  return await Promise.race([
+   Promise.resolve(p).catch(()=>null),
+   new Promise(resolve=>setTimeout(()=>resolve(null),8000))
+  ]);
+ };
+ try{
+  if(meraGeoPromise)await waitLimit(meraGeoPromise);
+  if(meraLivePromise)await waitLimit(meraLivePromise);
+  const answer=await meraAssistantReply(q);
+  meraAssistantAdd(answer||'Yorum üretilemedi. Haritadan merayı yeniden seçip tekrar dene.','assistant');
+ }catch(err){
+  console.error('Mera yorumlayıcısı:',err);
+  meraAssistantAdd('Yorum sırasında hata oluştu: '+(err&&err.message?err.message:'Bilinmeyen hata')+'. Haritadan merayı tekrar seçip yeniden dene.','assistant');
+ }finally{
+  if(sendButton){sendButton.disabled=false;sendButton.textContent='Gönder';}
+ }
 }
 
 // Mera Asistanı etkileşimleri
