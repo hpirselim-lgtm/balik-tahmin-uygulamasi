@@ -468,7 +468,9 @@ async function fetchLive(options={}){
   if(!responses[0].ok)throw new Error('Hava durumu verisi alınamadı.');
   const weather=await responses[0].json();
   let marine=null;if(responses[1].ok){marine=await responses[1].json()}
-  const solunarByDay=await fetchSolunarForForecast(weather,lat,lon);solunarForecast=solunarByDay;
+  let solunarByDay={};
+  try{solunarByDay=await Promise.race([fetchSolunarForForecast(weather,lat,lon),new Promise(resolve=>setTimeout(()=>resolve({}),8000))])||{};}catch(e){solunarByDay={};}
+  solunarForecast=solunarByDay;
   const solunarAvailable=Object.values(solunarByDay).filter(Boolean).length;
   const now=Date.now();
   function nearest(hourly){if(!hourly||!hourly.time||!hourly.time.length)return -1;let best=0,delta=Infinity;hourly.time.forEach((t,i)=>{const d=Math.abs(new Date(t).getTime()-now);if(d<delta){delta=d;best=i}});return best}
@@ -680,8 +682,9 @@ function meraAssistantAdd(text,who){
 async function meraAssistantAsk(question){
  const q=(question||'').trim();if(!q)return;
  meraAssistantAdd(q,'user');
- if(meraGeoPromise){meraAssistantAdd('Seçili meranın çevresini haritadan kontrol ediyorum…','assistant');try{await meraGeoPromise}catch(e){}}
- if(meraLivePromise){meraAssistantAdd('Bu meranın güncel hava ve deniz verilerini bekliyorum…','assistant');try{await meraLivePromise}catch(e){}}
+ const waitLimit=p=>Promise.race([Promise.resolve(p).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),15000))]);
+ if(meraGeoPromise){meraAssistantAdd('Seçili meranın çevresini haritadan kontrol ediyorum…','assistant');await waitLimit(meraGeoPromise);}
+ if(meraLivePromise){meraAssistantAdd('Bu meranın güncel hava ve deniz verilerini bekliyorum…','assistant');await waitLimit(meraLivePromise);}
  meraAssistantAdd(await meraAssistantReply(q),'assistant');
 }
 
