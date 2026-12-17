@@ -177,6 +177,7 @@ function saveFieldLog(){
 }
 
 let selectedCoords=null,liveCoordinates=null,map=null,mapMarker=null,liveSnapshot=null,solunarForecast={};
+window.rastgeleMeraContext=()=>({selectedCoords,liveSnapshot,solunarForecast,fishNames});
 window.rastgeleInitMap=initMap;
 const fishNames={levrek:'Levrek',cipura:'Çipura',istavrit:'İstavrit',eskina:'Eşkina',mezgit:'Mezgit',palamut:'Palamut',kötek:'Kötek'};
 function renderSpeciesScience(){
@@ -623,7 +624,8 @@ try{
 // Live data is loaded only after a map point is selected.
 $('liveStatus').textContent='Önce haritadan avlanacağın noktayı seç. Canlı hava ve deniz verileri otomatik yüklenecek.';
 })();
-
+</script>
+<script>
 // Mera Yorumlayıcısı: canlı uygulama verileriyle çalışan, çevrimdışı ve kural tabanlı yardımcı.
 let meraGeoContext=null,meraGeoPromise=null,meraLivePromise=null,selectedMeraName='';
 async function fetchMeraGeoContext(lat,lon){
@@ -663,12 +665,13 @@ async function fetchMeraGeoContext(lat,lon){
  return ctx;
 }
 async function meraAssistantReply(question){
- const fish=$('fish').value,bait=$('bait').value,fishName=fishNames[fish]||fish;
- const s=liveSnapshot,coords=selectedCoords,geo=meraGeoContext;
+ const state=window.rastgeleMeraContext?window.rastgeleMeraContext():{};
+ const fish=$('fish').value,bait=$('bait').value,fishName=state.fishNames?.[fish]||fish;
+ const s=state.liveSnapshot,coords=state.selectedCoords,geo=meraGeoContext;
  if(!coords||!s)return 'Seçili mera için canlı veri henüz hazır değil. Haritadan noktayı seç; hava ve deniz verileri yüklendikten sonra tekrar yorumlat.';
  const num=(v,d=1)=>Number.isFinite(Number(v))?Number(v).toFixed(d):null;
  const wind=num(s.wind,0),wave=num(s.wave,1),pressure=num(s.pressure,0),temp=num(s.seaTemp,1),current=num(s.currentVelocity,1);
- const sol=solunarForecast[(s.time||'').slice(0,10)];
+ const sol=(state.solunarForecast||{})[(s.time||'').slice(0,10)];
  const model=speciesModels[fish]||speciesModels.levrek,q=(question||'').toLocaleLowerCase('tr-TR');
  const safety=[];
  if(Number.isFinite(Number(s.wind))&&s.wind>=30)safety.push('Rüzgâr çok kuvvetli; kıyıda veya mendirekte avı ertele.');
