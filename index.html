@@ -555,11 +555,13 @@ function saveSelectedMera(){
 }
 function setMapPoint(lat,lon){
  selectedCoords={lat,lon};
+ meraGeoContext=null;
+ meraGeoPromise=fetchMeraGeoContext(lat,lon);
  const saveBtn=$('saveMeraBtn');if(saveBtn)saveBtn.disabled=false;
  if(mapMarker)map.removeLayer(mapMarker);
  mapMarker=L.marker([lat,lon]).addTo(map);
  $('location').value='Harita noktası';
- $('mapCaption').textContent='Seçilen konum: '+lat.toFixed(5)+', '+lon.toFixed(5)+'. Canlı hava ve deniz verileri bu noktadan otomatik alınıyor.';
+ $('mapCaption').textContent='Seçilen konum: '+lat.toFixed(5)+', '+lon.toFixed(5)+'. Mera çevresi ve canlı deniz verileri inceleniyor…';
  fetchLive();
 }
 // Panel açılışı doğrudan düğmenin onclick davranışında; burada çift dinleyici yok.
@@ -595,34 +597,74 @@ $('liveStatus').textContent='Önce haritadan avlanacağın noktayı seç. Canlı
 })();
 
 // Mera Yorumlayıcısı: canlı uygulama verileriyle çalışan, çevrimdışı ve kural tabanlı yardımcı.
-function meraAssistantReply(question){
+let meraGeoContext=null,meraGeoPromise=null;
+async function fetchMeraGeoContext(lat,lon){
+ const ctx={name:null,area:null,features:[],shoreType:'Bilinmiyor',source:'OpenStreetMap',status:'unavailable'};
+ try{
+  const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&zoom=16&addressdetails=1';
+  const response=await fetch(url,{headers:{'Accept-Language':'tr'}});
+  if(response.ok){
+   const data=await response.json(),a=data.address||{};
+   ctx.name=data.name||null;
+   ctx.area=[a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter(Boolean).slice(0,3).join(', ')||null;
+   ctx.displayName=data.display_name||null;
+   ctx.osmType=data.type||data.category||null;
+   ctx.status='partial';
+  }
+ }catch(e){}
+ try{
+  const query='[out:json][timeout:12];(nwr(around:700,'+lat+','+lon+')["man_made"~"pier|breakwater|quay|jetty"];nwr(around:700,'+lat+','+lon+')["leisure"="marina"];nwr(around:700,'+lat+','+lon+')["landuse"="harbour"];nwr(around:700,'+lat+','+lon+')["natural"~"beach|cliff|coastline"];nwr(around:700,'+lat+','+lon+')["waterway"="dock"];);out center tags;';
+  const response=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});
+  if(response.ok){
+   const data=await response.json();
+   const labels={pier:'iskele',breakwater:'mendirek/dalgakıran',quay:'rıhtım',jetty:'iskele',marina:'marina',harbour:'liman',beach:'plaj/kumsal',cliff:'yalıyar/kayalık kıyı',coastline:'kıyı çizgisi',dock:'rıhtım/dok'};
+   ctx.features=(data.elements||[]).map(e=>{
+    const t=e.tags||{},kind=t.man_made||t.leisure||t.landuse||t.natural||t.waterway;
+    const center=e.center||{lat:e.lat,lon:e.lon};
+    const distance=center&&Number.isFinite(center.lat)?Math.round(6371000*2*Math.asin(Math.sqrt(Math.sin((center.lat-lat)*Math.PI/360)**2+Math.cos(lat*Math.PI/180)*Math.cos(center.lat*Math.PI/180)*Math.sin((center.lon-lon)*Math.PI/360)**2))):null;
+    return {label:labels[kind]||kind,name:t.name||null,distance};
+   }).filter(x=>x.label).sort((a,b)=>(a.distance??9999)-(b.distance??9999)).slice(0,8);
+   if(ctx.features.length){
+    const kinds=ctx.features.map(x=>x.label);
+    ctx.shoreType=kinds.some(x=>x.includes('mendirek'))?'Mendirek/dalgakıran çevresi':kinds.some(x=>x.includes('iskele'))?'İskele çevresi':kinds.some(x=>x.includes('liman')||x.includes('marina'))?'Liman çevresi':kinds.some(x=>x.includes('plaj'))?'Plaj/kumsal çevresi':kinds.some(x=>x.includes('kayalık')||x.includes('yalıyar'))?'Kayalık kıyı çevresi':'Kıyı yapısı';
+    ctx.status='ok';
+   }
+  }
+ }catch(e){}
+ meraGeoContext=ctx;
+ return ctx;
+}
+async function meraAssistantReply(question){
  const fish=$('fish').value,bait=$('bait').value,fishName=fishNames[fish]||fish;
- const s=liveSnapshot,coords=selectedCoords;
- if(!coords||!s)return 'Henüz seçilmiş mera için canlı veri yok. Haritadan bir noktaya dokunup “Canlı hava ve deniz verisini getir” düğmesine bas. Veri gelmeden koşul yorumu yapmayacağım.';
+ const s=liveSnapshot,coords=selectedCoords,geo=meraGeoContext;
+ if(!coords||!s)return 'Seçili mera için canlı veri henüz hazır değil. Haritadan noktayı seç; hava ve deniz verileri yüklendikten sonra tekrar yorumlat.';
  const num=(v,d=1)=>Number.isFinite(Number(v))?Number(v).toFixed(d):null;
  const wind=num(s.wind,0),wave=num(s.wave,1),pressure=num(s.pressure,0),temp=num(s.seaTemp,1),current=num(s.currentVelocity,1);
  const sol=solunarForecast[(s.time||'').slice(0,10)];
- const model=speciesModels[fish]||speciesModels.levrek;
- const q=(question||'').toLocaleLowerCase('tr-TR');
+ const model=speciesModels[fish]||speciesModels.levrek,q=(question||'').toLocaleLowerCase('tr-TR');
  const safety=[];
- if(Number.isFinite(Number(s.wind))&&s.wind>=30)safety.push('Rüzgâr çok kuvvetli; kıyıda ve mendirekte avı ertelemeni öneririm.');
- else if(Number.isFinite(Number(s.wind))&&s.wind>=20)safety.push('Rüzgâr belirgin. Atış ve takım kontrolü zorlaşabilir; açıkta ve yüksek noktalarda dikkatli ol.');
+ if(Number.isFinite(Number(s.wind))&&s.wind>=30)safety.push('Rüzgâr çok kuvvetli; kıyıda veya mendirekte avı ertele.');
+ else if(Number.isFinite(Number(s.wind))&&s.wind>=20)safety.push('Rüzgâr belirgin; atış ve takım kontrolü zorlaşabilir.');
  if(Number.isFinite(Number(s.wave))&&s.wave>=1.5)safety.push('Dalga yüksek; kayalık ve mendirek kenarına yaklaşma.');
- else if(Number.isFinite(Number(s.wave))&&s.wave>=1)safety.push('Dalga hareketli. Islak kayalarda ve mendirekte temkinli ol.');
- const conditions='Seçili mera koordinatı: '+coords.lat.toFixed(4)+', '+coords.lon.toFixed(4)+'. Canlı ölçümler: rüzgâr '+(wind??'veri yok')+' km/sa, dalga '+(wave??'veri yok')+' m, basınç '+(pressure??'veri yok')+' hPa, su sıcaklığı '+(temp??'veri yok')+' °C, akıntı '+(current??'veri yok')+' km/sa.';
- const diet='Seçilen tür: '+fishName+'. Bilinen diyet özeti: '+(model.diet||'Bu tür için yeterli özet yok.')+' Seçilen yem: '+bait+'. '+(model.timeEvidence||'Türün bu meradaki saatlik beslenme ritmi doğrulanmış değil.');
- if(q.includes('saat')||q.includes('ne zaman')||q.includes('zaman')){
-  let events=sol?.events||[];
-  const eventText=events.length?events.map(e=>e.phen+' '+new Date(e.time).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})).join(', '):'Bu gün için solunar olayı alınamadı';
-  return conditions+' '+fishName+' için kesin bir en iyi saat iddiası kuramam. USNO solunar olayları: '+eventText+'. Bunlar astronomik zamanlardır; balığın o saatte kesin besleneceğini göstermez. Saatlik aktivite grafiğinde yüksek/iyi seviyeleri karşılaştır; deniz güvenliği daha önceliklidir.'+(safety.length?' Güvenlik: '+safety.join(' '):'');
- }
- if(q.includes('yem')||q.includes('takım')||q.includes('kanca')){
-  return diet+' Bu öneri türün genel diyetine dayalıdır; yerel balık varlığı, yem boyu ve sunum sonucu değiştirir. Tek bir yem garantisi veremem. '+conditions;
- }
- if(q.includes('dalga')||q.includes('rüzgar')||q.includes('güven')||q.includes('tehlike')){
-  return conditions+' '+(safety.length?safety.join(' '):'Verilen rüzgâr ve dalga ölçümlerinde bu basit yardımcı için tanımlı yüksek risk eşiği aşılmıyor; bu, avlağın güvenli olduğu anlamına gelmez. Ani hava değişimini ve kıyı uyarılarını ayrıca takip et.');
- }
- return 'Mera değerlendirmesi — '+fishName+'. '+conditions+' '+diet+' '+(safety.length?'Güvenlik uyarısı: '+safety.join(' '):'Mevcut ölçümlerde bu yardımcı için otomatik güvenlik uyarısı oluşmadı; yerel deniz durumunu gözlemle.')+' '+(sol?.events?.length?'Solunar olayları mevcut; saatlik grafikteki aktivite seviyeleriyle birlikte değerlendir.':'Solunar verisi bu tarih için mevcut değil.')+' Bu sonuç deneysel rehberdir, yakalama olasılığı değildir.';
+ else if(Number.isFinite(Number(s.wave))&&s.wave>=1)safety.push('Dalga hareketli; ıslak kayalarda ve mendirekte temkinli ol.');
+ const place=geo?.area||geo?.displayName||'Harita koordinatı; yer adı çözümlenemedi';
+ const features=geo?.features||[];
+ const featureText=features.length?features.slice(0,5).map(x=>(x.name?x.name+' — ':'')+x.label+(x.distance!==null?' ('+x.distance+' m)':'')).join('; '):'OpenStreetMap kayıtlarında 700 m çevrede tanımlı kıyı yapısı bulunamadı; bu, yapının sahada olmadığı anlamına gelmez.';
+ const locationText='Mera konumu: '+place+'. Koordinat: '+coords.lat.toFixed(5)+', '+coords.lon.toFixed(5)+'. Harita verisine göre çevre: '+(geo?.shoreType||'kıyı tipi belirlenemedi')+'. Yakın harita öğeleri: '+featureText;
+ const conditions='Canlı koşullar: rüzgâr '+(wind??'veri yok')+' km/sa, dalga '+(wave??'veri yok')+' m, basınç '+(pressure??'veri yok')+' hPa, su sıcaklığı '+(temp??'veri yok')+' °C, akıntı '+(current??'veri yok')+' km/sa.';
+ const diet='Hedef tür: '+fishName+'. Türün bilinen diyeti: '+(Array.isArray(model.diet)?model.diet.join('; '):model.diet||'Yeterli tür verisi yok')+'. Seçilen yem: '+bait+'.';
+ const habitat=fish==='eskina'?'Eşkina için kayalık dip, oyuk ve taşlık yapı biyolojik açıdan anlamlı saklanma ve beslenme habitatıdır.':fish==='cipura'?'Çipura için kumlu-çakıllı ve kabuklu/yumuşakça bulunabilen dipler daha anlamlıdır.':fish==='levrek'?'Levrek için kıyı akıntısı, köpük hattı, liman ağzı ve küçük balığın toplandığı geçiş bölgeleri araştırılabilir.':fish==='istavrit'?'İstavrit pelajik sürü balığıdır; liman ışıkları ve küçük yem balığı hareketi izlenebilir, yalnızca dip yapısı yeterli gösterge değildir.':fish==='mezgit'?'Mezgit dipte yaşayan bir türdür; kumlu-çamurlu veya karışık dipler kayalık kıyıdan daha anlamlı olabilir.':fish==='palamut'?'Palamut açık su ve kıyı boyunca hareket eden küçük balık sürülerini takip eder; yalnızca kıyı yapısı av varlığını göstermez.':'Bu tür için kıyı yapısına dayalı daha kesin habitat hükmü kurmak için yerel saha kaydı gerekir.';
+ const solText=sol?.events?.length?sol.events.map(e=>e.phen+' '+new Date(e.time).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})).join(', '):'Solunar olayı alınamadı';
+ const hours=Array.isArray(window.meraHourlyEntries)?window.meraHourlyEntries:[];
+ const hourSummary=hours.length?hours.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.timeLabel+' (%'+x.score+')').join(', '):'Saatlik aktivite dizisi henüz asistan için hazır değil';
+ let recommendation='Bu noktayı kesin olarak iyi mera ilan edemem. Harita öğeleri, tür habitatı ve ölçülen koşullar birlikte değerlendirilmelidir.';
+ if(features.length&&fish==='eskina'&&features.some(x=>/kayalık|mendirek|iskele/.test(x.label)))recommendation='Harita verisi kayalık/mendirek/iskele yapısına işaret ediyor; eşkina açısından araştırmaya değer bir habitat olabilir. Ancak sualtı taşlık yapısı ve balık varlığı harita verisinden doğrulanamaz.';
+ else if(features.length&&fish==='cipura'&&features.some(x=>/plaj|kumsal/.test(x.label)))recommendation='Harita verisi kumsal/plaj kıyısını gösteriyor; çipura için dip yapısı ve kabuklu varlığı ayrıca doğrulanmalı.';
+ else if(features.length&&fish==='levrek')recommendation='Kıyı yapısı haritada tanımlanmış. Levrek için özellikle yem balığı hareketi, akıntı hattı ve köpük bölgesi sahada gözlenmeli.';
+ if(q.includes('saat')||q.includes('ne zaman')||q.includes('zaman'))return locationText+' '+conditions+' Saatlik grafikte öne çıkan zamanlar: '+hourSummary+'. Solunar olayları: '+solText+'. Bunlar garanti değildir; grafikteki yüksek aktivite saatleri yalnızca modelin göreli değerlendirmesidir. '+(safety.length?'Güvenlik: '+safety.join(' '):'');
+ if(q.includes('yem')||q.includes('takım')||q.includes('kanca'))return locationText+' '+diet+' '+habitat+' Seçilen yem için öneri, türün genel diyetine dayalıdır; yerel balık varlığı ve sunum sonucu değiştirir. '+conditions;
+ if(q.includes('neresi')||q.includes('mera')||q.includes('konum')||q.includes('dip')||q.includes('habitat'))return locationText+' '+fishName+' açısından habitat değerlendirmesi: '+habitat+' '+recommendation+' Harita verisi sualtı dip yapısını veya balık yoğunluğunu göstermez.';
+ return 'MERA ANALİZİ — '+fishName+'\n'+locationText+'\n'+conditions+'\nTür ve habitat: '+habitat+'\nYem değerlendirmesi: '+diet+'\nSaatlik aktivite grafiğinde en yüksek ilk zamanlar: '+hourSummary+'. Solunar: '+solText+'. '+recommendation+(safety.length?' Güvenlik uyarısı: '+safety.join(' '):'')+' Bu analiz OSM harita öğeleri ve canlı meteorolojik/deniz verilerine dayanır; sualtı sonar verisi veya gerçek balık yoğunluğu değildir.';
 }
 function meraAssistantAdd(text,who){
  const host=$('meraAssistantChat');if(!host)return;
@@ -631,9 +673,11 @@ function meraAssistantAdd(text,who){
  const p=document.createElement('p');p.textContent=text;
  node.append(strong,p);host.appendChild(node);host.scrollTop=host.scrollHeight;
 }
-function meraAssistantAsk(question){
+async function meraAssistantAsk(question){
  const q=(question||'').trim();if(!q)return;
- meraAssistantAdd(q,'user');meraAssistantAdd(meraAssistantReply(q),'assistant');
+ meraAssistantAdd(q,'user');
+ if(meraGeoPromise){meraAssistantAdd('Mera çevresindeki harita öğelerini kontrol ediyorum…','assistant');try{await meraGeoPromise}catch(e){}}
+ meraAssistantAdd(await meraAssistantReply(q),'assistant');
 }
 
 // Mera Asistanı etkileşimleri
